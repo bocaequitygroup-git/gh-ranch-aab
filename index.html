@@ -111,9 +111,9 @@ select,input{border:1px solid var(--ln);background:var(--pn);border-radius:6px;p
 .nx{border:2px solid var(--ac);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--av)}.nx .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu)}.nx h3{margin:2px 0 4px;font-size:17px;line-height:1.25}.nx .btn{font-size:15px;padding:9px 16px}.nx input[type=date]{font-size:14px;padding:7px}
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--tx);border-top-color:transparent;border-radius:50%;vertical-align:-2px;animation:sfspin .8s linear infinite}@keyframes sfspin{to{transform:rotate(360deg)}}.pv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}@media(max-width:520px){.pv{grid-template-columns:1fr}}.pvc{border:2px solid var(--ln);border-radius:8px;padding:7px 9px}.pvc .k{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);margin-bottom:2px}
 .kv{display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:3px 10px;font-size:13px;margin-top:6px}.kv>span:nth-child(odd){color:var(--mu)}.kv a,.lnk{color:#1a6fd4;text-decoration:underline;text-decoration-style:dotted;font-weight:600;cursor:help}
-.pd li{margin:2px 0}</style></head><body>
+.pd li{margin:2px 0}.wlf{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}.wlf label{display:grid;gap:2px;font-size:12px;color:var(--mu)}.wlf label.full{grid-column:1/-1}.wlf input,.wlf select,.wlf textarea{width:100%;color:var(--tx);font-size:14px}.wlf textarea{border:1px solid var(--ln);background:var(--pn);border-radius:6px;padding:4px 6px;min-height:56px;resize:vertical}.wlf .req:after{content:' *';color:#B3261E}@media(max-width:520px){.wlf{grid-template-columns:1fr}}</style></head><body>
 <nav><h1>Activity Assignment Board - Ngapori Ranch Greenhouse</h1><span class="pill" id="net"></span>
-<button data-a="plan" id="plb">Season planning</button><button data-a="pcal" id="pcb">Production calendars</button><button data-a="cprof" id="cpb">Crop profile</button><button data-a="opl" id="opb">Operation planner</button><button data-a="tmopen" id="tmb">Team</button><button data-a="lhopen" id="lhb">Labor hours</button><button data-a="archopen" id="arb">Archive</button><button data-a="refresh">Refresh</button><button data-a="theme">Theme</button><button data-a="login" id="lg">Log out</button></nav>
+<button data-a="plan" id="plb">Season planning</button><button data-a="pcal" id="pcb">Production calendars</button><button data-a="cprof" id="cpb">Crop profile</button><button data-a="opl" id="opb">Operation planner</button><button data-a="tmopen" id="tmb">Team</button><button data-a="lhopen" id="lhb">Labor hours</button><button data-a="archopen" id="arb">Archive</button><button data-wl="open" id="wlb" style="display:none">&#128167; Log water</button><button data-a="refresh">Refresh</button><button data-a="theme">Theme</button><button data-a="login" id="lg">Log out</button></nav>
 <main><section class="map"><div class="tb" id="tb"></div><div class="tb" id="vw"></div><div class="leg" id="lg2"></div>
 <svg id="svg" viewBox="0 0 780 770" role="img" aria-label="Greenhouse bed map"></svg></section><aside id="side"></aside></main>
 <div class="ov" id="ov"><div class="card"><b>Sign in</b><select id="lu"></select><input id="lp" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="btn" data-a="dologin">Log in</button><span class="mu">Managers and owners only.</span></div></div>
@@ -167,7 +167,7 @@ if(c)return STAGE[c.stage];return{PROPOSED:'#F6E3B0',UNVERIFIED:'#cfd4d0',AVAILA
 const el=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
 function drawTop(){el('net').innerHTML=S.net=='demo'?'Demo mode (no web app URL)':S.net=='wait'?'Connecting...':S.net=='online'?`<span class="dot" style="background:#66bb6a"></span>Connected${S.upd?' - updated '+S.upd:''}`:`<span class="dot" style="background:#ef5350"></span>Not connected${S.err?': '+esc(S.err):''}`;
-el('plb').style.display=canGen()?'':'none';el('opb').style.display=canGen()?'':'none';el('arb').style.display=canGen()&&!IS_DEMO?'':'none';['tmb','lhb'].forEach(x=>{const b=el(x);if(b)b.style.display=S.user&&!IS_DEMO?'':'none'});el('lg').textContent=S.user?'Log out'+(S.user.name?' ('+S.user.name+')':''):'Log in';el('ov').style.display=S.needLogin?'flex':'none';
+el('plb').style.display=canGen()?'':'none';el('opb').style.display=canGen()?'':'none';el('arb').style.display=canGen()&&!IS_DEMO?'':'none';['tmb','lhb'].forEach(x=>{const b=el(x);if(b)b.style.display=S.user&&!IS_DEMO?'':'none'});{const w=el('wlb');if(w)w.style.display=canWater()?'':'none'}el('lg').textContent=S.user?'Log out'+(S.user.name?' ('+S.user.name+')':''):'Log in';el('ov').style.display=S.needLogin?'flex':'none';
 el('tb').innerHTML=['ALL','OCCUPIED','PROPOSED','AVAILABLE','UNVERIFIED','POST_HARVEST','EXCEPTION'].map(f=>`<button class="chip ${S.filt==f?'on':''}" data-f="${f}">${f.replace('_',' ').toLowerCase()}</button>`).join('')+`<button class="btn" data-a="queue">Assignment queue (${P.length})</button>`;
 el('vw').innerHTML=['stage','queue'].map(v=>`<button class="chip ${S.view==v?'on':''}" data-v="${v}">${v=='stage'?'Current stage':'Queue priority'}</button>`).join('');
 const L=S.view=='stage'?Object.entries(STAGE):Object.entries(QCOL);el('lg2').innerHTML=L.map(([k,v])=>`<span><i style="background:${v}"></i>${k.replace('_',' ').toLowerCase()}</span>`).join('')+'<span><i style="background:#E4EDE6;border:1px solid #9bb0a2"></i>available</span><span><i style="background:#C77700;border-radius:50%"></i>required steps open</span>'}
@@ -288,7 +288,99 @@ o.innerHTML='<div class="card" role="dialog" aria-modal="true" aria-label="'+esc
 o.style.display='flex'}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-pmx]');if(a){e.preventDefault();e.stopPropagation();pmModal(a.dataset.pmx,a.dataset.crop||'');return}const o=document.getElementById('pmov');if(o&&o.style.display=='flex'&&(e.target===o||e.target.closest('[data-pmx-close]'))){o.style.display='none'}},true);
 document.addEventListener('keydown',e=>{const o=document.getElementById('pmov');if(e.key=='Escape'&&o&&o.style.display=='flex')o.style.display='none'});
-function profile(b,st){const bd=BEDS.find(x=>x.id==b),bs=bedStatus(b);return `<div class="card"><b>Bed profile</b><div class="kv"><span>Location type</span><span>GREENHOUSE</span><span>Bed status</span><span><span class="tag" style="background:${BSC[bs]||'#889'}">${esc(bs)}</span></span><span>Bay</span><span>${esc(bayName(b))}</span>${bd.infraType?'<span>Infrastructure</span><span>'+esc(bd.infraType)+'</span>':''}${bd.len?'<span>Bed length</span><span>'+bd.len+' ft</span>':''}${bd.w?'<span>Bed width</span><span>'+bd.w+' ft</span>':''}<span>Verified in bed master</span><span>${bd.ok?'Yes':'No'}</span></div></div>`}
+/* ===== Water & fertigation: manager / founder / owner =====
+   Modal (logWater) + bed drawer card (crop irrigation + bay water totals). Water totals and crop irrigation load when the drawer or modal
+   opens, never during the board refresh. Backend: Code_GH.gs actions logWater / waterLog, waterSummary, cropProfile. */
+const WL={ws:{data:null,at:0,err:'',errAt:0,busy:false},irr:{},gen:0,open:false,busy:false,f:null};
+const WL_ROLES=['manager','founder','owner'],WL_RUNS=['IRRIGATION','FERTIGATION','FLUSH','CALIBRATION'],WL_SRC=['METERED','DOSING_TOTALIZER','ESTIMATED'],WL_BAYS=['GH-1','GH-2','GH-3','GH-4'];
+const canWater=()=>!IS_DEMO&&!!S.user&&S.user!==true&&WL_ROLES.includes(String(S.user.role||'').trim().toLowerCase());
+const wlToday=()=>{const x=new Date();return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const wlMoney=n=>n==null||n===''?'n/a':'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const wlGal=n=>n==null||n===''?'n/a':Number(n).toLocaleString('en-US',{maximumFractionDigits:1})+' gal';
+const wlNum=v=>{const t=String(v==null?'':v).trim();return t===''?null:Number(t)};
+function wlRefreshViews(){try{if(S.sel&&!S.queue&&S.tab=='Overview'&&el('side'))side()}catch(e){}if(WL.open)wlStrip()}
+async function wlLoadSummary(force){const w=WL.ws;if(!canWater()||w.busy)return;const now=Date.now();
+ if(!force){if(w.data&&now-w.at<60000)return;if(w.err&&now-w.errAt<30000)return}
+ const g=WL.gen;w.busy=true;w.err='';wlRefreshViews();
+ try{const r=await api('waterSummary');if(g==WL.gen){w.data=r.waterSummary||null;w.at=Date.now()}}catch(e){w.err=e.message||'Could not load water totals';w.errAt=Date.now()}
+ w.busy=false;if(g!=WL.gen)return wlLoadSummary(true);wlRefreshViews()}
+async function wlLoadIrr(crop,force){if(IS_DEMO||!S.user||!crop)return;const x=WL.irr[crop];if(x&&(x.busy||(!force&&(x.v||x.err))))return;
+ WL.irr[crop]={busy:true};wlRefreshViews();
+ try{const r=await api('cropProfile',{crop}),v=r.profile||{};WL.irr[crop]={v:{irrProfileId:v.irrId||'',irrStage:v.irrStage||'',heatRule:v.heatRule||'',irrNote:v.irrNote||''}}}catch(e){WL.irr[crop]={err:e.message||'Could not load the irrigation profile'}}
+ wlRefreshViews()}
+function wlBayLine(data,bay){const b=data.byBay&&data.byBay[bay];return esc(data.seasonLabel||'Season')+' &middot; '+esc(bay)+': '+(b?b.runs+' run'+(b.runs==1?'':'s')+', '+wlGal(b.volumeGal)+', input cost '+wlMoney(b.totalInputCost):'no runs logged yet')}
+function waterCard(b){const bd=BEDS.find(x=>x.id==b);if(!bd)return'';const c=cohortOf(b),crop=c?pcCrop(c.id):'',nr='<span class="mu">Not recorded</span>',t=x=>x?esc(x):nr;
+ if(!IS_DEMO&&S.user)setTimeout(()=>{if(crop)wlLoadIrr(crop);wlLoadSummary()},0);   // loads on drawer open, cached; never part of the board refresh
+ let irr='';
+ if(!c)irr='<div class="mu" style="margin-top:6px">No cohort on this bed, so there is no crop irrigation profile to show.</div>';
+ else{const x=WL.irr[crop];irr='<div style="margin-top:8px"><b>Crop irrigation</b> <span class="mu">'+esc(c.crop)+'</span></div>'+(IS_DEMO?'<div class="mu">Needs the connected workbook.</div>':!x||x.busy?'<div class="mu">Loading irrigation profile...</div>':x.err?'<div class="mu" style="color:#B3261E">'+esc(x.err)+' <button type="button" class="btn o" data-wl="irretry" data-crop="'+esc(crop)+'">Retry</button></div>':'<div class="kv"><span>Irrigation profile ID</span><span>'+t(x.v.irrProfileId)+'</span><span>Irrigation stage</span><span>'+t(x.v.irrStage)+'</span><span>Heat-stress rule</span><span>'+t(x.v.heatRule)+'</span><span>Irrigation note</span><span>'+t(x.v.irrNote)+'</span></div>')}
+ let wt='';
+ if(canWater()){const w=WL.ws,bs=w.data&&w.data.byBay&&w.data.byBay[bd.bay],co=w.data&&c?(w.data.byCohort||[]).find(x=>x.cohortId==c.id):null,fin=o=>'<div class="kv"><span>Runs logged</span><span>'+o.runs+'</span><span>Volume</span><span>'+wlGal(o.volumeGal)+'</span><span>Nutrient cost</span><span>'+wlMoney(o.nutrientCost)+'</span><span>pH adjuster cost</span><span>'+wlMoney(o.pHAdjusterCost)+'</span><span>Total input cost</span><span>'+wlMoney(o.totalInputCost)+'</span><span>Fertigation cost per gallon</span><span>'+(o.fertigationCostPerGal==null?'n/a':'$'+Number(o.fertigationCostPerGal).toFixed(4))+'</span></div>';
+  wt='<div style="margin-top:8px"><b>Water &amp; fertigation</b> <span class="mu">'+esc(bd.bay)+(w.data&&w.data.seasonLabel?' &middot; '+esc(w.data.seasonLabel):'')+'</span></div>'+
+   (w.busy&&!w.data?'<div class="mu">Loading water totals...</div>':w.err&&!w.data?'<div class="mu" style="color:#B3261E">'+esc(w.err)+' <button type="button" class="btn o" data-wl="sumretry">Retry</button></div>':!w.data?'':(bs?fin(bs):'<div class="mu">No runs logged this season for '+esc(bd.bay)+'.</div>')+(co?'<div class="mu" style="margin-top:6px">Cohort '+esc(co.cohortId)+' (this bed):</div>'+fin(co):'')+'<div class="mu" style="margin-top:4px">Cost per gallon = (nutrient + pH adjuster) / volume. Utility water charges are not included.</div>')+
+   '<div class="row" style="margin-top:6px"><button type="button" class="btn" data-wl="open" data-bed="'+esc(b)+'">&#128167; Log water for this bed</button></div>'}
+ return '<div class="card"><b>Irrigation &amp; water</b>'+irr+wt+'</div>'}
+
+/* ---- modal ---- */
+const wlActiveCoh=bed=>{const c=cohortOf(bed);return c&&(c.stage=='GROWING'||c.stage=='HARVEST_READY')?c.id:''};
+function wlOpen(bed){if(!canWater()){toast('Only a manager, founder or owner can log water runs');return}
+ const bd=BEDS.find(x=>x.id==bed);WL.f={logDate:wlToday(),bayId:bd?bd.bay:'GH-1',bedId:bd?bd.id:'',cohortId:bd?wlActiveCoh(bd.id):'',runType:'IRRIGATION',volumeGal:'',volumeSource:'METERED',fertigationProduct:'',nutrientCost:'',phAdjusterCost:'',ecTarget:'',phTarget:'',notes:''};
+ WL.open=true;wlRender();wlLoadSummary();setTimeout(()=>{const x=el('wl-volumeGal');if(x)x.focus()},30)}
+function wlClose(){WL.open=false;const o=el('wlov');if(o){o.style.display='none';o.innerHTML=''}}
+function wlRender(){const f=WL.f,o=el('wlov')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'wlov',className:'ov'})),
+ opt=(arr,v,lab)=>arr.map(x=>'<option value="'+esc(x)+'"'+(x==v?' selected':'')+'>'+esc(lab?lab(x):x)+'</option>').join(''),
+ beds=BEDS.filter(x=>x.bay==f.bayId),cohs=f.bedId?C.filter(c=>c.bed==f.bedId&&c.stage!='TERMINATED'&&c.stage!='HARVEST_COMPLETE'):[],
+ inp=(k,l,type,extra,req)=>'<label><span'+(req?' class="req"':'')+'>'+l+'</span><input id="wl-'+k+'" data-k="'+k+'" type="'+type+'" value="'+esc(f[k])+'" '+(extra||'')+'></label>';
+ o.innerHTML='<div class="card" role="dialog" aria-modal="true" aria-labelledby="wl-h" style="width:min(580px,96vw);max-height:92vh;overflow:auto"><div class="row sp"><b id="wl-h">&#128167; Log Water &amp; Fertigation</b><button type="button" class="btn o" data-wl="close">Close</button></div><div id="wl-strip" class="mu"></div>'+
+ '<div class="wlf">'+inp('logDate','Date','date','',1)+
+ '<label><span class="req">Bay</span><select id="wl-bayId" data-k="bayId">'+opt(WL_BAYS,f.bayId,x=>{const y=BAYS.find(z=>z[0]==x);return y?x+' - '+y[1]:x})+'</select></label>'+
+ '<label><span class="req">Bed</span><select id="wl-bedId" data-k="bedId"><option value="">Select a bed...</option>'+opt(beds.map(x=>x.id),f.bedId)+'</select></label>'+
+ '<label><span>Cohort (optional)</span><select id="wl-cohortId" data-k="cohortId"><option value="">'+(f.bedId?'None':'Pick a bed first')+'</option>'+opt(cohs.map(x=>x.id),f.cohortId,x=>{const c=cohs.find(y=>y.id==x);return c.id+' - '+c.crop+' ('+c.stage.replace('_',' ').toLowerCase()+')'})+'</select></label>'+
+ '<label><span class="req">Run type</span><select id="wl-runType" data-k="runType">'+opt(WL_RUNS,f.runType)+'</select></label>'+
+ inp('volumeGal','Volume (gal)','number','min="0" step="any" inputmode="decimal"',1)+
+ '<label><span class="req">Volume source</span><select id="wl-volumeSource" data-k="volumeSource">'+opt(WL_SRC,f.volumeSource,x=>x.replace('_',' ').toLowerCase().replace(/^./,m=>m.toUpperCase()))+'</select></label>'+
+ inp('fertigationProduct','Fertigation product','text','maxlength="120" autocomplete="off"')+
+ inp('nutrientCost','Nutrient cost ($)','number','min="0" step="any" inputmode="decimal" placeholder="0"')+
+ inp('phAdjusterCost','pH adjuster cost ($)','number','min="0" step="any" inputmode="decimal" placeholder="0"')+
+ inp('ecTarget','EC target (optional)','number','min="0" step="any" inputmode="decimal"')+
+ inp('phTarget','pH target (optional)','number','min="0" max="14" step="any" inputmode="decimal"')+
+ '<label class="full"><span>Notes (optional)</span><textarea id="wl-notes" data-k="notes" maxlength="500">'+esc(f.notes)+'</textarea></label></div>'+
+ '<div class="mu" id="wl-total"></div><div id="wl-err" role="alert" style="color:#B3261E"></div><div class="row"><button type="button" class="btn" data-wl="submit">Log run</button><button type="button" class="btn o" data-wl="close">Cancel</button></div></div>';
+ o.style.display='flex';wlStrip();wlTotal()}
+function wlStrip(){const s=el('wl-strip');if(!s)return;const w=WL.ws;s.innerHTML=w.busy&&!w.data?'Loading season totals...':w.err&&!w.data?esc(w.err)+' <button type="button" class="btn o" data-wl="sumretry">Retry</button>':w.data?wlBayLine(w.data,WL.f.bayId):''}
+function wlTotal(){const t=el('wl-total');if(!t)return;const n=wlNum(WL.f.nutrientCost),p=wlNum(WL.f.phAdjusterCost);t.textContent='Total input cost for this run: '+wlMoney((isFinite(n)?n||0:0)+(isFinite(p)?p||0:0))}
+function wlErr(m){const e=el('wl-err');if(e)e.textContent=m||''}
+function wlValidate(f){
+ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(f.logDate);if(!m)return 'Pick the date of the run (yyyy-mm-dd).';const dt=new Date(+m[1],+m[2]-1,+m[3]);if(dt.getMonth()!=+m[2]-1)return 'That date is not a real date.';
+ if(!WL_BAYS.includes(f.bayId))return 'Pick a bay.';if(!f.bedId)return 'Pick a bed.';const bd=BEDS.find(x=>x.id==f.bedId);if(!bd||bd.bay!=f.bayId)return 'The bed must belong to the selected bay.';
+ if(f.cohortId){const c=C.find(x=>x.id==f.cohortId);if(!c||c.bed!=f.bedId)return 'That cohort is not on the selected bed.'}
+ if(!WL_RUNS.includes(f.runType))return 'Pick a run type.';
+ const v=wlNum(f.volumeGal);if(v==null)return 'Volume (gal) is required.';if(!isFinite(v)||!(v>0))return 'Volume (gal) must be greater than 0.';
+ if(!WL_SRC.includes(f.volumeSource))return 'Pick a volume source.';
+ for(const [k,l] of [['nutrientCost','Nutrient cost'],['phAdjusterCost','pH adjuster cost'],['ecTarget','EC target']]){const n=wlNum(f[k]);if(n!=null&&(!isFinite(n)||n<0))return l+' must be a number, 0 or more.'}
+ const ph=wlNum(f.phTarget);if(ph!=null&&(!isFinite(ph)||ph<0||ph>14))return 'pH target must be between 0 and 14.';
+ if(f.fertigationProduct.length>120)return 'Fertigation product is too long (120 characters max).';if(f.notes.length>500)return 'Notes are too long (500 characters max).';return ''}
+function wlPayload(f){const p={logDate:f.logDate,bayId:f.bayId,bedId:f.bedId,runType:f.runType,volumeGal:Number(f.volumeGal),volumeSource:f.volumeSource,nutrientCost:wlNum(f.nutrientCost)||0,pHAdjusterCost:wlNum(f.phAdjusterCost)||0,phAdjusterCost:wlNum(f.phAdjusterCost)||0};   // both spellings: Code_GH.gs reads phAdjusterCost / phTarget
+ if(f.cohortId)p.cohortId=f.cohortId;if(f.fertigationProduct.trim())p.fertigationProduct=f.fertigationProduct.trim();if(f.notes.trim())p.notes=f.notes.trim();
+ const ec=wlNum(f.ecTarget);if(ec!=null)p.ecTarget=ec;const ph=wlNum(f.phTarget);if(ph!=null){p.pHTarget=ph;p.phTarget=ph}return p}
+async function wlSubmit(){if(WL.busy)return;const e=wlValidate(WL.f);if(e){wlErr(e);return}
+ WL.busy=true;wlErr('');const b=document.querySelector('#wlov [data-wl=submit]');if(b){b.disabled=true;b.textContent='Logging...'}
+ try{const r=await api('logWater',wlPayload(WL.f));WL.busy=false;toast('Logged '+(r.id||'water run')+' - input cost '+wlMoney(r.totalInputCost));
+  WL.gen++;WL.ws.data=null;WL.ws.at=0;WL.ws.err='';WL.ws.errAt=0;   // drop cached totals, then reload them once
+  wlClose();wlLoadSummary(true);return}
+ catch(err){if(S.needLogin){WL.busy=false;wlClose();return}wlErr(err.message||'Could not log this run')}
+ WL.busy=false;const b2=document.querySelector('#wlov [data-wl=submit]');if(b2){b2.disabled=false;b2.textContent='Log run'}}
+document.addEventListener('click',e=>{const o=el('wlov'),t=e.target.closest('[data-wl]');
+ if(!t){if(o&&WL.open&&e.target===o&&!WL.busy)wlClose();return}
+ e.preventDefault();e.stopPropagation();const a=t.dataset.wl;
+ if(a=='open')wlOpen(t.dataset.bed||S.sel||'');else if(a=='close'){if(!WL.busy)wlClose()}else if(a=='submit')wlSubmit();else if(a=='sumretry')wlLoadSummary(true);else if(a=='irretry')wlLoadIrr(t.dataset.crop,true)},true);
+document.addEventListener('input',e=>{const t=e.target;if(!WL.open||!t.dataset||!t.dataset.k||t.tagName=='SELECT')return;WL.f[t.dataset.k]=t.value;if(t.dataset.k=='nutrientCost'||t.dataset.k=='phAdjusterCost')wlTotal();wlErr('')});
+document.addEventListener('change',e=>{const t=e.target;if(!WL.open||!t.dataset||!t.dataset.k)return;const k=t.dataset.k,f=WL.f;f[k]=t.value;wlErr('');
+ if(k=='bayId'){f.bedId='';f.cohortId='';wlRender()}                      /* beds are filtered to the chosen bay */
+ else if(k=='bedId'){f.cohortId=f.bedId?wlActiveCoh(f.bedId):'';wlRender()}   /* cohort auto-fills when the bed has an active one */
+ });
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&WL.open&&!WL.busy)wlClose()});
+function profile(b,st){const bd=BEDS.find(x=>x.id==b),bs=bedStatus(b);return `<div class="card"><b>Bed profile</b><div class="kv"><span>Location type</span><span>GREENHOUSE</span><span>Bed status</span><span><span class="tag" style="background:${BSC[bs]||'#889'}">${esc(bs)}</span></span><span>Bay</span><span>${esc(bayName(b))}</span>${bd.infraType?'<span>Infrastructure</span><span>'+esc(bd.infraType)+'</span>':''}${bd.infraProfile?'<span>Bay infrastructure profile</span><span>'+esc(bd.infraProfile)+'</span>':''}${bd.len?'<span>Bed length</span><span>'+bd.len+' ft</span>':''}${bd.w?'<span>Bed width</span><span>'+bd.w+' ft</span>':''}<span>Verified in bed master</span><span>${bd.ok?'Yes':'No'}</span></div></div>`}
 function planVsActive(b){const c=cohortOf(b);if(!c)return'';const pl=c.pdob||'',ac=c.adob||(c.stage=='PRE_PLANTING'?'':c.dob),lab=dl(c).toLowerCase(),sh=pl&&ac?dayDiff(pl,ac):null;
 const shTxt=sh==null?'':sh==0?'Planted on the planned date.':'Shift vs plan: '+(sh>0?'+':'')+sh+' days ('+(sh<0?'planted earlier':'planted later')+' than planned)';
 return `<div class="card"><b>Plan vs active</b><div class="pv"><div class="pvc" style="border-color:#64748B"><div class="k">Baseline plan (review only)</div><b>${esc(c.id)} &middot; ${esc(c.crop)}</b><div class="mu">${c.win?'Window: '+esc(c.win)+'<br>':''}${pl?'Planned: '+pl:'Planned date not recorded'}</div></div><div class="pvc" style="border-color:${c.sf?'#D97706':'#059669'}"><div class="k">Active${c.sf?' &middot; shortfall':''}</div><b>${esc(c.id)} &middot; ${esc(c.crop)}</b><div class="mu">${ac?'Actual '+lab+': '+ac:'Not planted yet'}</div></div></div>${shTxt?'<div class="mu" style="margin-top:6px">'+shTxt+'</div>':''}${ac?'<div class="mu"><b>Primary driver:</b> the actual '+lab+' dictates the active irrigation and harvest schedules.</div><div class="mu">&#9889; Active irrigation and calendar are driven exclusively by the actual '+lab+'.</div>':''}</div>`}
@@ -298,8 +390,9 @@ return `<div class="card"><div class="row sp"><b>Occupancy</b><span class="tag" 
 /* ---- Allowable planting window (CROP_LIFECYCLE text such as "Mar 20 – Apr 25; Jul 1 – Aug 15") ---- */
 const MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
 function winCheck(txt,iso){const y=+String(iso||'').slice(0,4),t=Date.parse(iso+'T00:00:00');if(!txt||!y||isNaN(t))return null;let parsed=false,inside=false;
-String(txt).split(';').forEach(seg=>{const m=seg.match(/([A-Za-z]{3})[a-z]*\.?\s*(\d{1,2})\s*[\u2013\u2014-]\s*([A-Za-z]{3})[a-z]*\.?\s*(\d{1,2})/);if(!m)return;const a=MON[m[1].toLowerCase()],z=MON[m[3].toLowerCase()];if(a==null||z==null)return;parsed=true;
-const mk=(mo,dd)=>new Date(y,mo,+dd).getTime(),s0=mk(a,m[2]),e0=mk(z,m[4]);
+const M='(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?',D='(?:\\s*(\\d{1,2}))?',one=new RegExp('^\\s*'+M+D+'\\s*$','i'),rng=new RegExp('^\\s*'+M+D+'\\s*[\\u2013\\u2014-]\\s*'+M+D+'\\s*$','i');
+String(txt).split(/;|\band\b|&/i).forEach(seg=>{let m=seg.match(rng),a,z,ad,zd;if(m){a=MON[m[1].toLowerCase()];ad=m[2];z=MON[m[3].toLowerCase()];zd=m[4]}else if(m=seg.match(one)){a=z=MON[m[1].toLowerCase()];ad=m[2];zd=null}else return;
+parsed=true;const s0=new Date(y,a,ad?+ad:1).getTime(),e0=new Date(y,z,zd?+zd:new Date(y,z+1,0).getDate()).getTime();   /* month with no day = whole month */
 if(a<=z?(t>=s0&&t<=e0):(t>=s0||t<=e0))inside=true});
 return parsed?inside:null}
 function winCard(b){const c=cohortOf(b);if(!c)return'';const p=PCP[pcCrop(c.id)],act=c.adob||(c.stage=='PRE_PLANTING'?'':c.dob),chk=winCheck(c.win,act||c.pdob||''),R=(k,v)=>'<span>'+k+'</span><span>'+v+'</span>';
@@ -365,7 +458,7 @@ const c=cohortOf(b),st=state(b);let h=`<div class="row sp"><h2>Bed ${b}</h2><but
 if(S.tab=='Overview'){h+=nextCard(b);h+=liveCard(b);h+=planVsActive(b);h+=occCard(b);h+=winCard(b);h+=pastDue(b);h+=propInfo(c);h+=readyCard(b);h+=c?`<div class="row">${
 ''}${c.stage!='TERMINATED'&&c.stage!='HARVEST_COMPLETE'?'<button class="btn o" data-a="move">Move cohort</button><button class="btn r" data-a="term">Terminate</button>':''}</div>${gnote(b)}`
 :`<div class="card">No cohort on this bed.${propOf(b).map(p=>`<div class="mu">Proposed: ${esc(pName(p))} (${p.id}), planting ${pDate(p)}</div>`).join('')}${BEDS.find(x=>x.id==b).ok?'':'<div class="mu">Bed status not verified in GH_BED_MASTER.</div><button class="btn" data-a="verifybed">Verify bed</button>'}</div>`}
-if(S.tab=='Overview')h+=planHist(b,st)+profile(b,st);
+if(S.tab=='Overview')h+=planHist(b,st)+waterCard(b)+profile(b,st);
 if(S.tab=='Activity'){const post=st=='POST_HARVEST',f=flow(b),lock=false,CATO=['Bed Preparation','Propagation & Nursery','Plant Material (Transplant)','Plant Material (Direct Seed)','Pre-Planting & Planting','Planting DOB','Crop Maintenance','IPM & Calibration','Harvest & Post-Harvest'],gl=a=>String(a.group||'').trim()||a.phase,gi0=gateInfo(b),cardOn=(f.c&&f.s=='PRE_PLANTING'&&f.c.ver)||(gi0?(gi0.left==0&&gi0.wait==0&&gi0.total>0):(f.left==0&&f.total>0&&f.s=='PRE_PLANTING')),av=ACTS.filter(a=>applies(a,BEDS.find(x=>x.id==b))&&!stageWhy(a,b)&&a.phase!='Planting'&&!(a.req=='Yes'&&isDone(b,a))),cats=[...new Set(ACTS.map(gl))].sort((x,y)=>(CATO.indexOf(x)<0?99:CATO.indexOf(x))-(CATO.indexOf(y)<0?99:CATO.indexOf(y))),
 opts=ACTS.filter(a=>(S.cat=='ALL'||S.cat==gl(a))&&!S.picked.some(p=>p.act==a.name)),nAll=av.length,
 wc=w=>{const n=S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length;return n+' open'};

@@ -1459,77 +1459,294 @@ catch(x){ov.style.display='none';toast(x.message)}
 finally{btn.disabled=false;btn.textContent='Shortfall crop'}};
 })();
 </script>
-<div class="ov" id="mrov" style="z-index:19"><div class="card" role="dialog" aria-modal="true" aria-label="Manager review" id="mrbox" style="width:min(720px,96vw);max-height:90vh;overflow:auto"></div></div>
+<style>
+/* ---- Manager Review Board (ported from the open-field board: icon tabs, grouped two-line rows, filters, right-hand review panel) ---- */
+#mrov{--warn:#C77700;--ok:#2e7d32;--info:#5B8FC9;--danger:#b3261e;--rbline:var(--ln)}
+#mrov .card{width:min(1220px,98vw);max-height:92vh;overflow:auto;display:block;padding:16px 18px;margin:0}
+.rb-ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-3px}
+.rbx-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.rbx-title{font-size:19px;font-weight:800;line-height:1.15}.rbx-sub{font-size:12.5px;color:var(--mu);margin-top:3px}
+.rbx-x{display:flex;gap:8px;align-items:center}
+.rbx-count{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:800;background:rgba(199,119,0,.16);color:var(--warn)}.rbx-count.ok{background:rgba(46,125,50,.16);color:var(--ok)}
+.rb-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--ln);margin:10px 0 8px}
+.rb-tabs button{border:0;background:none;font:inherit;font-size:12.5px;font-weight:700;color:var(--mu);padding:8px 12px;border-bottom:3px solid transparent;border-radius:10px 10px 0 0;cursor:pointer;display:flex;gap:6px;align-items:center}
+.rb-tabs button.on{color:var(--ok);border-bottom-color:var(--ok);background:color-mix(in srgb,var(--ac) 9%,var(--pn))}
+.rb-tabs .cn{padding:1px 8px;border-radius:99px;font-size:11px;background:var(--av);color:var(--mu)}.rb-tabs .cn.w{background:rgba(199,119,0,.16);color:var(--warn)}
+.rb-scope{font-size:12px;color:var(--mu);margin-bottom:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.zt-help{position:relative;display:inline-block}.zt-help summary{list-style:none;cursor:pointer;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ok);color:var(--ok);font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+.zt-help summary::-webkit-details-marker{display:none}
+.zt-help .zt-pop{position:absolute;left:0;top:28px;z-index:30;width:min(340px,80vw);background:var(--pn);border:1px solid var(--ln);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.2);padding:10px 12px;font-size:12.5px;font-weight:400;color:var(--mu)}
+.rb-filters{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
+.rb-frow{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.rb-seg{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.rb-fc{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--ln);background:var(--pn);border-radius:99px;font-size:11.5px;font-weight:700;padding:4px 11px;cursor:pointer;color:var(--mu)}
+.rb-fc.on{background:var(--hd);border-color:var(--hd);color:#fff}
+.rb-in{font-size:12.5px;padding:7px 10px;border:1px solid var(--ln);border-radius:10px;background:var(--pn);color:var(--tx);min-width:140px;max-width:100%}
+.rb-sw{position:relative;display:inline-flex;align-items:center}.rb-sw .rb-ico{position:absolute;left:10px;color:var(--mu);pointer-events:none}.rb-sw .rb-in{padding-left:32px;min-width:220px}
+.rb-mini{border:0;background:none;color:var(--ok);font-size:11.5px;font-weight:700;cursor:pointer;padding:2px 4px}.rb-mini:disabled{opacity:.4;cursor:default}
+.rb-split{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.rb-main{flex:3 1 560px;min-width:0}.rb-side{flex:1 1 300px;min-width:280px;max-width:100%;position:sticky;top:0}
+.rb-wrap{overflow-x:auto;border:1px solid var(--ln);border-radius:10px}
+.rb-tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px}
+.rb-tbl th{background:var(--av);text-align:left;font-size:10px;font-weight:800;letter-spacing:.03em;color:var(--mu);padding:9px 8px;border-bottom:1px solid var(--ln);cursor:pointer;user-select:none;white-space:nowrap}
+.rb-tbl td{padding:8px;border-bottom:1px solid var(--ln);vertical-align:middle;background:var(--pn)}
+.rb-tbl td.w{white-space:normal;min-width:150px}
+.rb-tbl tr.pending td{background:color-mix(in srgb,var(--warn) 5%,var(--pn))}
+.rb-tbl tr.done td{background:color-mix(in srgb,var(--ok) 9%,var(--pn))}
+.rb-tbl tr.focus td{background:color-mix(in srgb,var(--ac) 12%,var(--pn))}
+.rb-tbl tr.h td{border-bottom:0;padding:10px 8px 2px}.rb-tbl tr.b td{padding:2px 8px 10px;vertical-align:top}
+.rb-tbl td.stc{vertical-align:middle;border-left:4px solid var(--rbc);padding-left:10px;width:1%}
+.rb-tbl tr.pending td.stc{border-left-width:5px}
+.rb-tbl tr.det td{background:var(--av);white-space:normal;border-left:4px solid var(--rbc)}
+.rb-actrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rb-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--rbc)}
+.rb-sep{opacity:.55;margin:0 1px}
+.rb-bed{display:inline-block;padding:1px 9px;border-radius:99px;font-size:11px;font-weight:700;background:var(--av);color:var(--mu)}
+.rb-chip{display:inline-block;padding:1px 9px;border-radius:99px;font-size:11px;font-weight:700;background:var(--av);color:var(--mu);white-space:nowrap}
+.rb-chip.warn{background:rgba(199,119,0,.16);color:var(--warn)}.rb-chip.danger{background:rgba(179,38,30,.14);color:var(--danger)}
+.rb-st{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border-radius:12px;font-size:12px;font-weight:700;line-height:1.15;white-space:nowrap}
+.rb-st.warn{background:rgba(199,119,0,.16);color:var(--warn)}.rb-st.info{background:rgba(91,143,201,.2);color:var(--info)}.rb-st.ok{background:rgba(46,125,50,.16);color:var(--ok)}.rb-st .rb-ico{width:18px;height:18px}
+.rb-who{font-size:13px;font-weight:600}.rb-prog{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--mu)}.rb-prog>span{white-space:nowrap}
+.rb-need{color:var(--warn)}.rb-link{border:0;background:none;font-size:12px;font-weight:700;color:var(--ok);cursor:pointer;padding:0 0 0 4px}
+.rb-sub{font-size:11.5px;color:var(--mu);margin-top:3px}
+.rb-review{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--ok);background:var(--pn);color:var(--ok);font-size:13px;font-weight:700;cursor:pointer}
+.rb-review:hover,.rb-review.on{background:var(--hd);border-color:var(--hd);color:#fff}
+.rb-pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;font-size:12px;color:var(--mu);margin:8px 0 0}
+.rb-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.rbs{border:1px solid var(--ln);border-radius:14px;overflow:hidden;background:var(--pn);box-shadow:0 4px 18px rgba(0,0,0,.12)}
+.rbs-h{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--hd);color:#fff;padding:12px 14px;font-size:14px;font-weight:800}.rbs-h>span:first-child{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.rbs-badge{flex:none;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:800;background:#F6DDA8;color:#7A4B00}.rbs-badge.ok{background:#CFE8D2;color:#1B5E20}
+.rbs-facts{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 14px;border-bottom:1px solid var(--ln)}
+.rbs-f{display:flex;flex-direction:column;gap:3px;font-size:13px;min-width:0;overflow-wrap:anywhere}.rbs-l{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mu)}
+.rbs-box{margin:12px 14px 0;border:1px solid var(--ln);border-radius:10px;overflow:hidden}
+.rbs-bh{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:var(--ok);padding:8px 12px;background:color-mix(in srgb,var(--ok) 10%,var(--pn))}
+.rbs-req{display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13.5px}.rbs-req+.rbs-req{border-top:1px solid var(--ln)}.rbs-req em{margin-left:auto;font-size:11.5px;color:var(--mu);font-style:normal}.rbs-req.off{opacity:.55}
+.rbs-cb{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--mu);background:var(--pn);display:inline-flex;align-items:center;justify-content:center;padding:0;color:#fff}
+.rbs-cb.on{background:var(--ok);border-color:var(--ok)}.rbs-cb .rb-ico{width:12px;height:12px;stroke-width:3}
+.rbs-cb.tap{border-color:var(--warn)}.rbs-cb.tap.on{border-color:var(--hd);background:var(--hd)}.rbs-cb.auto{border-style:dashed;opacity:.55;background:none}
+.rbs-req.pick{cursor:pointer}.rbs-req.pick:hover{background:var(--av)}.rbs-req.pick.sel{background:color-mix(in srgb,var(--ac) 8%,var(--pn))}
+.rbs-selbar{display:flex;justify-content:flex-end;padding:4px 12px;border-bottom:1px solid var(--ln)}
+.rbs-note{margin:12px 14px 0;padding:0 0 10px;border-radius:10px;background:color-mix(in srgb,var(--ac) 6%,var(--pn));font-size:13px}.rbs-note>div:last-child{padding:2px 12px 0}.rbs-note .rbs-bh{background:none}
+.rbs-actions{display:flex;gap:10px;padding:14px}.rbs-actions button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer}
+.rbs-close{background:var(--pn);color:var(--ok);border:1.5px solid var(--ok)}.rbs-go{background:var(--hd);color:#fff;border:1.5px solid var(--hd)}.rbs-go:disabled{opacity:.45;cursor:not-allowed}
+</style>
+<div class="ov" id="mrov" style="z-index:19"><div class="card" role="dialog" aria-modal="true" aria-label="Manager review board" id="mrbox"></div></div>
 <script>
 (()=>{
-const MR={tab:'required',sel:new Set(),gsel:new Set(),busy:false,msg:''};
+/* Manager Review Board. Same structure as the open-field board (ranch_aab):
+ *  - Multi-worker approvals: work done by 2+ workers on the same bed + activity + day is ONE row. Check each worker's portion
+ *    (checkPortion), then Approve once to verify the whole activity (verifyWork). The server refuses a shared verify while a portion is unchecked.
+ *  - Single-worker & maintenance: one worker, Verify.
+ *  - Required activities: the gate steps that unlock a bed (this is greenhouse-specific; open field has no gates).
+ *  - Activity history: everything verified in the last 30 days (the server sends 30 days).
+ * Waiting work always shows; checked/verified work shows for 7 days unless a date filter is set. */
+const RB_ICO={clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.6 0 4.5 1.8 4.5 4.5"/>',
+  wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  pin:'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',check:'<path d="M20 6 9 17l-5-5"/>',checkc:'<circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>',
+  sprout:'<path d="M7 20h10M10 20c5.5-2.5.8-6.4 3-10M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8zM14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>',
+  doc:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h8"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'};
+const ico=n=>`<svg class="rb-ico" viewBox="0 0 24 24" aria-hidden="true">${RB_ICO[n]||''}</svg>`;
+const PAGE=25,ACTIVE_DAYS=7,LONG_MIN=240,DAY=864e5,PAL=['#2f7d4f','#2b6cb0','#b7791f','#9b2c8a','#c05621','#0f766e','#a23b3b','#5b4bb7'];
+const MR={tab:'multi',sel:new Set(),pc:{},open:{},focus:'',q:'',fBay:'',fGrp:'',fWorker:'',dFrom:'',dTo:'',sortK:'',sortDir:1,page:{},busy:false,msg:''};
 const mrov=document.getElementById('mrov'),mrbox=document.getElementById('mrbox');
-const MR_TABS=[['required','Required activities'],['multi','Multi-worker approvals'],['single','Single-worker & maintenance'],['history','Activity history']];
-const MR_LABEL={OPEN:['Not done','#C77700'],ASSIGNED:['Assigned','#5B8FC9'],IN_PROGRESS:['In progress','#5B8FC9'],DONE:['Done, awaiting verification','#5B8FC9'],VERIFIED:['Verified','#2e7d32']};
-const DAY=864e5;
-// Required activities: every required step on each bed working through a gate (the server's gate list).
-function mrRows(){const out=[];Object.keys(GATES).sort().forEach(bed=>{const g=GATES[bed];(g&&g.steps||[]).forEach(s=>out.push({bed,cohort:g.cohort||'',act:s.act,status:String(s.status||'OPEN').toUpperCase(),logId:s.logId?String(s.logId):'',worker:s.worker||'',by:s.by||''}))});return out}
-const mrCan=r=>r.status==='DONE'&&!!r.logId;
-// Completed work that is not a required gate step, grouped into one card per bed + activity + day.
-// Two or more workers in a group = shared (multi-worker) work; one worker = single-worker work.
-function mrGroups(multi){const m={};(window.REVIEW||[]).filter(r=>!r.req).forEach(r=>{const k=r.bed+'|'+r.act+'|'+new Date(r.end).toDateString();(m[k]=m[k]||[]).push(r)});
-  return Object.keys(m).map(k=>{const rs=m[k],workers=[...new Set(rs.map(r=>r.worker))];return {key:k,rows:rs,workers,isMulti:workers.length>1,pending:rs.filter(r=>!r.verBy),bed:rs[0].bed,act:rs[0].act,end:Math.max(...rs.map(r=>r.end))}})
-    .filter(g=>multi?g.isMulti:!g.isMulti).sort((x,y)=>y.end-x.end)}
-const fmtT=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
-function mrHistory(){const cut=Date.now()-200*DAY;return (window.REVIEW||[]).filter(r=>r.verBy&&r.verAt&&r.verAt>=cut).sort((x,y)=>y.verAt-x.verAt).slice(0,300)}
-function mrCounts(){return{required:mrRows().filter(mrCan).length,multi:mrGroups(true).filter(g=>g.pending.length).length,single:mrGroups(false).filter(g=>g.pending.length).length,history:mrHistory().length}}
-function mrToolbar(total,selN,onApply,onAll,allLabel){return `<div class="row sp" style="margin-bottom:6px"><span class="mu">${total} waiting for verification · ${selN} selected</span><span class="row"><button class="btn o" data-mr="all" ${total?'':'disabled'}>${allLabel}</button><button class="btn" data-mr="apply" ${selN?'':'disabled'}>Verify selected (${selN})</button><button class="btn" data-mr="applyall" ${total?'':'disabled'}>Verify all (${total})</button></span></div>`}
-function mrDraw(){
-  const C=mrCounts();let body='',bar='';
-  if(MR.tab==='required'){
-    const rows=mrRows(),waiting=rows.filter(mrCan),selN=waiting.filter(r=>MR.sel.has(r.logId)).length;
-    bar=mrToolbar(waiting.length,selN,'','','Select all');
-    body=rows.filter(r=>r.status!=='VERIFIED'||true).map(r=>{const L=MR_LABEL[r.status]||[r.status,'#889'],ok=mrCan(r);
-      return `<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln);align-items:center"><span style="display:flex;gap:8px;align-items:center;min-width:0">${ok?`<input type="checkbox" data-mr="sel" data-i="${esc(r.logId)}" ${MR.sel.has(r.logId)?'checked':''} aria-label="Select for verification">`:'<span style="width:16px"></span>'}<span><b>${esc(r.bed)}</b> ${esc(r.act)}<br><span class="mu">${esc(r.cohort?r.cohort+' · ':'')}${r.worker?esc(r.worker):'No worker yet'}${r.status==='VERIFIED'&&r.by?' · verified by '+esc(r.by):''}</span></span></span><span class="tag" style="background:${L[1]};color:#fff">${esc(L[0])}</span></div>`}).join('');
-    if(!body)body='<div class="empty">No required steps on any bed right now.</div>';
-  } else if(MR.tab==='multi'||MR.tab==='single'){
-    const groups=mrGroups(MR.tab==='multi'),pend=groups.filter(g=>g.pending.length),selN=pend.filter(g=>MR.gsel.has(g.key)).length;
-    bar=mrToolbar(pend.length,selN,'','',"Select all");
-    body=groups.map(g=>{const done=!g.pending.length,ids=g.pending.map(r=>r.id);
-      return `<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln);align-items:center"><span style="display:flex;gap:8px;align-items:center;min-width:0">${done?'<span style="width:16px"></span>':`<input type="checkbox" data-mr="gsel" data-i="${esc(g.key)}" ${MR.gsel.has(g.key)?'checked':''} aria-label="Select for verification">`}<span><b>${esc(g.bed)}</b> ${esc(g.act)}<br><span class="mu">${esc(g.workers.join(', '))} · ${esc(fmtT(g.end))}${g.rows.length>1?' · '+g.rows.length+' portions':''}</span></span></span><span class="tag" style="background:${done?'#2e7d32':'#C77700'};color:#fff">${done?'Verified':'Waiting for verification'}</span></div>`}).join('');
-    if(!body)body=`<div class="empty">${MR.tab==='multi'?'No shared work waiting in the last 200 days.':'No single-worker work waiting.'}</div>`;
-  } else {
-    body=mrHistory().map(r=>`<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln);align-items:center"><span><b>${esc(r.bed)}</b> ${esc(r.act)}<br><span class="mu">${esc(r.worker)} · done ${esc(fmtT(r.end))}</span></span><span class="mu" style="text-align:right">verified by ${esc(r.verBy)}<br>${esc(fmtT(r.verAt))}</span></div>`).join('')||'<div class="empty">No verified work in the last 200 days.</div>';
-  }
-  const tabs=MR_TABS.map(([k,l])=>`<button class="chip ${MR.tab===k?'on':''}" data-mr="tab" data-i="${k}" aria-pressed="${MR.tab===k}">${l} ${C[k]}</button>`).join('');
-  mrbox.innerHTML=`<div class="row sp"><b style="font-size:16px">Manager review</b><button class="btn o" data-mr="close">Close</button></div>
-  <div class="mu">Required and shared work waiting for your check, plus the recent history. Verify one at a time or in bulk. Each verification is recorded with your name.</div>
-  ${window.REVIEW_OK===false?'<div class="wn error">The deployed Code_GH.gs does not send the review list yet. Deploy the new version, then press Refresh.</div>':''}
-  <div class="row" style="margin:8px 0;flex-wrap:wrap">${tabs}</div>
-  ${bar}
-  <div style="max-height:58vh;overflow:auto">${body}</div>
-  <div class="mu" role="status" aria-live="polite">${esc(MR.msg)}</div>`;
-  mrbox.querySelectorAll('button,input').forEach(x=>{if(x.dataset.mr!=='close'&&MR.busy)x.disabled=true});
-}
+const TABS=[['required','Required activities','list'],['multi','Multi-worker approvals','users'],['single','Single-worker & maintenance','wrench'],['history','Activity history','clock']];
+const MR_LABEL={OPEN:['Not done','info'],ASSIGNED:['Assigned','info'],IN_PROGRESS:['In progress','info'],DONE:['Done, awaiting verification','warn'],VERIFIED:['Verified','ok']};
+const num=v=>{const t=+v;return isFinite(t)?t:0};
+const when=v=>v?new Date(v).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+const iso=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const bayOf=r=>r.bay||String(r.bed||'').replace(/-[A-Za-z]\d+$/,'');
+const bayLabel=id=>{const b=(typeof BAYS!=='undefined'?BAYS:[]).find(x=>x[0]===id);return b?String(b[1]).split(' ').slice(0,2).join(' '):id};
+const color=n=>{let h=0;const k=String(n||'');for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;return PAL[h%PAL.length]};
+const actHtml=a=>{const m=/^(ACT_\d+)\s*[:\u00b7-]?\s*(.*)$/i.exec(String(a||''));return m?`${esc(m[1])} <span class="rb-sep">\u00b7</span> ${esc(m[2])}`:esc(a)};
+const cropOf=c=>String(c||'').split('-')[0];
+const isLong=r=>num(r.min)>=LONG_MIN||/forgot|forgo(t|tten)?\s*(to\s*)?pause|never paused|didn.?t pause/i.test(String(r.notes||''));
+const durBadge=r=>!r||!r.min?'':`<span class="rb-chip ${isLong(r)?'danger':''}" title="Logged duration">${esc(r.min)} min</span>`+(isLong(r)?` <span class="rb-chip warn" title="Unusually long: confirm the worker did not forget to pause the timer.">\u26A0 Long duration</span>`:'');
+
+/* ---- data: everything is built from window.REVIEW (server 'load' -> review) and GATES ---- */
+function reqRows(){const out=[];Object.keys(GATES).sort().forEach(bed=>{const g=GATES[bed];(g&&g.steps||[]).forEach(s=>{const st=String(s.status||'OPEN').toUpperCase(),can=st==='DONE'&&!!s.logId;
+  out.push({key:'r|'+bed+'|'+s.act,tab:'required',pending:st!=='VERIFIED',state:can?'toverify':st==='VERIFIED'?'verified':'open',openSt:st,logId:s.logId?String(s.logId):'',can,bed,bay:bayOf({bed}),cohort:g.cohort||'',act:s.act,grp:'',
+    workers:s.worker?[s.worker]:[],whenMs:0,old:false,by:s.by||'',item:null,multi:false})})});return out}
+function allRows(){
+  const rs=window.REVIEW||[],cut=Date.now()-ACTIVE_DAYS*DAY,g={};
+  rs.forEach(r=>{const k=r.bed+'|'+r.act+'|'+(r.day||new Date(r.end).toDateString());(g[k]=g[k]||[]).push(r)});
+  const out=[];
+  Object.keys(g).forEach(k=>{const rows=g[k],ws=[...new Set(rows.map(r=>r.wid||r.worker))],multi=ws.length>1,pend=rows.filter(r=>!r.verBy),f=rows[0],isReq=!!f.req;
+    const base={bed:f.bed,bay:bayOf(f),cohort:f.cohort||'',act:f.act,grp:f.grp||''};
+    if(!isReq&&multi&&pend.length){
+      const ports=rows.map(r=>({id:r.id,name:r.worker,wid:r.wid||r.worker,min:r.min,end:r.end,qty:r.qty,notes:r.notes,checked:!!(r.pcBy||r.verBy),by:r.pcBy||r.verBy||'',at:r.pcAt||r.verAt||0,verified:!!r.verBy}));
+      const need=ports.filter(p=>!p.checked).length;
+      out.push(Object.assign({key:'g|'+k,tab:'multi',pending:true,state:need?'waiting':'ready',group:true,ports,need,done:ports.length-need,total:ports.length,
+        workers:ports.map(p=>p.name),whenMs:Math.max(...rows.map(r=>num(r.end))),old:false,item:{min:Math.max(...rows.map(r=>num(r.min))),notes:'',qty:''},multi:true,pendIds:pend.map(r=>r.id)},base));
+      return}
+    rows.forEach(r=>{
+      if(r.verBy){const t=num(r.verAt)||num(r.end);out.push(Object.assign({key:r.id,tab:isReq?'req':multi?'multi':'single',pending:false,state:'verified',workers:[r.worker],whenMs:t,old:t<cut,item:r,multi},base))}
+      else if(!isReq)out.push(Object.assign({key:r.id,tab:'single',pending:true,state:'toverify',workers:[r.worker],whenMs:num(r.end),old:false,item:r,multi:false},base));
+    })});
+  return out}
+function tabRows(){const a=allRows();return{required:reqRows(),multi:a.filter(r=>r.tab==='multi'),single:a.filter(r=>r.tab==='single'),history:a.filter(r=>!r.pending),all:a}}
+function filt(rows){const q=MR.q.trim().toLowerCase(),f=MR.dFrom?new Date(MR.dFrom+'T00:00:00').getTime():0,t=MR.dTo?new Date(MR.dTo+'T23:59:59.999').getTime():0;
+  const inDate=r=>(!f&&!t)||(r.pending&&!r.whenMs)||(r.whenMs&&(!f||r.whenMs>=f)&&(!t||r.whenMs<=t));
+  return rows.filter(r=>(!MR.fBay||r.bay===MR.fBay)&&(!MR.fGrp||r.grp===MR.fGrp)&&(!MR.fWorker||r.workers.indexOf(MR.fWorker)>=0)
+    &&(!q||[r.act,r.bed,r.cohort,r.grp].concat(r.workers).join(' ').toLowerCase().indexOf(q)>=0)&&inDate(r))}
+function sortRows(list){const k=MR.sortK,dir=MR.sortDir;
+  const val=r=>k==='activity'?String(r.act).toLowerCase():k==='bed'?String(r.bed):k==='worker'?(r.workers[0]||'').toLowerCase():k==='status'?r.state:r.whenMs;
+  return list.slice().sort((a,b)=>{if(!k){if(a.pending!==b.pending)return a.pending?-1:1;return b.whenMs-a.whenMs}const x=val(a),y=val(b);return(x<y?-1:x>y?1:0)*dir})}
+function view(tab,T){const dated=!!(MR.dFrom||MR.dTo);
+  const base=tab==='history'?T.history:tab==='required'?T.required:T[tab].filter(r=>r.pending||dated||!r.old);
+  const f=sortRows(filt(base)),pages=Math.max(1,Math.ceil(f.length/PAGE)),p=Math.min(MR.page[tab]||0,pages-1);
+  return{all:base,f,pages,p,rows:f.slice(p*PAGE,(p+1)*PAGE)}}
+const waitingN=rows=>rows.filter(r=>r.pending&&(r.tab!=='required'||r.can)).length;
+
+/* ---- row pieces ---- */
+function statusChip(r){const st=(c,i,t)=>`<span class="rb-st ${c}">${ico(i)}<span>${t}</span></span>`;
+  if(r.state==='open'){const L=MR_LABEL[r.openSt]||[r.openSt,'info'];return st(L[1],'clock',esc(L[0]).replace(', ',',<br>'))}
+  const attn=r.group&&r.total>0&&r.need===r.total;
+  return({ready:st('warn','clock','Ready to<br>verify'),waiting:st(attn?'warn':'info','clock','Waiting<br>for checks'),toverify:st('warn','clock','To verify'),verified:st('ok','checkc','Verified')})[r.state]||''}
+function bodyCell(r){
+  if(r.group){const prog=`${r.done} of ${r.total} checked${r.need?` <span class="rb-need">\u00b7</span> <b class="rb-need">${r.need} need${r.need===1?'s':''} your check</b>`:''}`;
+    return `<div class="rb-who">${esc(r.workers.join(', '))}</div><div class="rb-prog">${ico('checkc')}<span>${prog}</span><button class="rb-link" data-mr="open" data-k="${esc(r.key)}">${MR.open[r.key]?'Hide portions \u25B4':'Check portions \u25BE'}</button></div>`}
+  const x=r.item||{},bits=[];if(x.qty)bits.push(x.qty);if(x.notes)bits.push(x.notes);
+  const fin=r.state==='toverify'&&x.end?`<div class="rb-who">Finished ${esc(when(x.end))}</div>`:r.state==='open'?`<div class="rb-who">${r.workers.length?esc(r.workers[0]):'No worker yet'}</div>`:'';
+  return fin+(bits.length?`<div class="rb-sub" title="${esc(bits.join(' \u00b7 '))}">${esc(bits.join(' \u00b7 '))}</div>`:'')}
+function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';return esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')}
+function actCell(r){
+  if(r.tab==='required'){return r.state==='verified'?`Verified${r.by?' by '+esc(r.by):''}`:r.can?'<span class="rb-sub">Tick the box, then Verify selected</span>':''}
+  if(r.pending)return`<button class="rb-review ${MR.focus===r.key?'on':''}" data-mr="focus" data-k="${esc(r.key)}" aria-pressed="${MR.focus===r.key}">${ico('check')}<span>Review</span></button>`;
+  const x=r.item||{};
+  if(x.pcBy&&x.pcBy!==x.verBy)return`Verified by ${esc(x.verBy)} (${esc(when(x.verAt))})<div class="rb-sub">Checked by ${esc(x.pcBy)} (${esc(when(x.pcAt))})</div>`;
+  return`${x.pcBy?'Checked &amp; verified':'Verified'} by ${esc(x.verBy)} (${esc(when(x.verAt))})`}
+function locCell(r,prev){const rep=!!(prev&&r.bed&&prev.bed===r.bed&&prev.cohort===r.cohort);
+  return`<td class="w" style="${rep?'opacity:.5':''}" ${rep?'title="Same bed &amp; cohort as the row above"':''}>${esc(r.bed)||'\u2014'}${r.cohort?` <span class="rb-sep">\u00b7</span> ${esc(r.cohort)}`:''}</td>`}
+function trRow(r,prev){
+  const c=color(r.grp||r.act),cls=`${r.pending?'pending':'done'} ${r.state}${MR.focus===r.key?' focus':''}`;
+  const pick=(r.tab==='required'&&r.can)||(r.tab==='single'&&r.pending);
+  const sid=r.tab==='required'?r.logId:r.key;
+  const sel=pick?`<input type="checkbox" data-mr="sel" data-k="${esc(sid)}" ${MR.sel.has(sid)?'checked':''} aria-label="Select for verification">`:'';
+  let detail='';
+  if(r.group&&MR.open[r.key])detail=`<tr class="det" style="--rbc:${c}"><td colspan="5">${r.ports.map(p=>`<div class="row sp" style="padding:3px 0"><span><b>${esc(p.name)}</b> <span class="mu">${p.min?esc(p.min)+' min \u00b7 ':''}finished ${esc(when(p.end))}</span></span><span class="rb-chip ${p.checked?'':'warn'}">${p.checked?(p.verified?'Verified':'Checked')+(p.by?' by '+esc(p.by):''):'Needs your check'}</span></div>`).join('')}</td></tr>`;
+  return`<tr class="h ${cls}" style="--rbc:${c}"><td class="stc" rowspan="2">${statusChip(r)}</td><td colspan="4"><div class="rb-actrow">${sel}<span class="rb-dot"></span><b>${actHtml(r.act)}</b>${r.bed?`<span class="rb-bed">${esc(r.bed)}</span>`:''}${durBadge(r.group?{min:r.item.min}:r.item)}</div></td></tr>
+  <tr class="b ${cls}" style="--rbc:${c}"><td class="w">${bodyCell(r)}</td>${locCell(r,prev)}<td class="w">${workerCell(r)}</td><td class="w">${actCell(r)}</td></tr>${detail}`}
+function th(k,l){return`<th data-mr="sort" data-k="${k}" title="Sort">${l}${MR.sortK===k?(MR.sortDir>0?' \u25B2':' \u25BC'):''}</th>`}
+
+/* ---- right-hand review panel ---- */
+function awaiting(r){return r.ports.filter(p=>!p.checked)}
+function side(rows){const r=MR.focus&&rows.find(z=>z.key===MR.focus);if(!r||!r.pending||r.tab==='required')return'';
+  const x=r.item||{},F=(i,l,v)=>`<div class="rbs-f"><span class="rbs-l">${ico(i)}${l}</span><b>${v||'\u2014'}</b></div>`;
+  const wk=r.workers.length>2?r.workers.length+' workers':r.workers.join(', '),lbl=String(r.act).replace(/:\s*/,' \u2013 ');
+  const cb=on=>`<span class="rbs-cb ${on?'on':''}">${on?ico('check'):''}</span>`;
+  let badge,req,note,go;
+  if(r.group){const aw=awaiting(r),sel=MR.pc[r.key]||{},nSel=aw.filter(p=>sel[p.id]).length,allOn=aw.length>0&&nSel===aw.length,ready=r.state==='ready';
+    badge=ready?'<span class="rbs-badge ok">Ready</span>':'<span class="rbs-badge">Pending</span>';
+    req=r.ports.map(p=>{if(!p.checked){const on=!!sel[p.id];
+        return`<div class="rbs-req pick ${on?'sel':''}" role="checkbox" aria-checked="${on}" tabindex="0" data-mr="pctog" data-k="${esc(r.key)}" data-i="${esc(p.id)}"><span class="rbs-cb tap ${on?'on':''}">${on?ico('check'):''}</span><span>Check portion: ${esc(p.name)}</span><em>${p.min?esc(p.min)+' min':''}</em></div>`}
+      return`<div class="rbs-req">${cb(true)}<span>Check portion: ${esc(p.name)}</span><em>${p.verified?'Verified':'Checked'}</em></div>`}).join('')
+      +`<div class="rbs-req ${ready?'':'off'}"><span class="rbs-cb auto"></span><span>Verify the activity</span><em>${ready?'Use Approve below':'Unlocks once every portion is checked'}</em></div>`;
+    if(aw.length>1)req=`<div class="rbs-selbar"><button class="rb-link" data-mr="pcall" data-k="${esc(r.key)}">${allOn?'Clear selection':'Select all ('+aw.length+')'}</button></div>`+req;
+    note=ready?'Every portion is checked. Approve to verify this activity once. It does not release the bed.':'Tick the workers whose portions you have reviewed (or Select all), then press Check selected. Approve unlocks once every portion is checked.';
+    go=aw.length?`<button class="rbs-go" data-mr="pcgo" data-k="${esc(r.key)}" ${nSel&&!MR.busy?'':'disabled'}>${ico('check')}${allOn?'Check all':'Check selected'}${nSel?' ('+nSel+')':''}</button>`
+      :`<button class="rbs-go" data-mr="approve" data-k="${esc(r.key)}" ${ready&&!MR.busy?'':'disabled'}>${ico('check')}Approve</button>`;
+  }else{badge='<span class="rbs-badge">Pending</span>';
+    const on=MR.sel.has(r.key);
+    req=`<div class="rbs-req pick ${on?'sel':''}" role="checkbox" aria-checked="${on}" tabindex="0" data-mr="seltog" data-k="${esc(r.key)}"><span class="rbs-cb ${on?'on':''}">${on?ico('check'):''}</span><span>Verify this work</span></div>`;
+    note=(x.notes?esc(x.notes)+' \u00b7 ':'')+'Verifying is logged with your name and the time.';
+    go=`<button class="rbs-go" data-mr="verone" data-k="${esc(r.key)}" ${MR.busy?'disabled':''}>${ico('check')}Verify</button>`}
+  return`<aside class="rbs" aria-label="Review ${esc(lbl)}"><div class="rbs-h"><span>${ico('sprout')}<span>${esc(lbl)}</span></span>${badge}</div>
+    <div class="rbs-facts">${F('sprout','Crop',esc(cropOf(r.cohort)))}${F('pin','Location',esc(r.bed))}${F('users','Worker',esc(wk))}${F('clock','Finished',esc(when(r.whenMs)))}</div>
+    <div class="rbs-box"><div class="rbs-bh">${ico('sprout')}What\u2019s required?</div>${req}</div>
+    <div class="rbs-note"><div class="rbs-bh">${ico('doc')}Notes</div><div>${note}</div></div>
+    <div class="rbs-actions"><button class="rbs-close" data-mr="focus" data-k="${esc(r.key)}">${ico('x')}Close</button>${go}</div></aside>`}
+
+/* ---- board ---- */
+function filterBar(all){
+  const grps=[...new Set(all.map(r=>r.grp).filter(Boolean))].sort(),wk=[...new Set([].concat(...all.map(r=>r.workers)))].filter(Boolean).sort(),bays=[...new Set(all.map(r=>r.bay).filter(Boolean))].sort();
+  const chip=(k,v,l)=>`<button class="rb-fc ${MR[k]===v?'on':''}" data-mr="f" data-f="${k}" data-v="${esc(v)}">${esc(l)}</button>`,allc=k=>`<button class="rb-fc ${MR[k]?'':'on'}" data-mr="f" data-f="${k}" data-v="">All</button>`;
+  const any=MR.fBay||MR.fGrp||MR.fWorker||MR.q||MR.dFrom||MR.dTo,pre=(n,l,on)=>`<button class="rb-fc ${on?'on':''}" data-mr="pre" data-n="${n}">${l}</button>`;
+  return`<div class="rb-filters"><div class="rb-frow">
+    <span class="rb-sw">${ico('search')}<input id="mr-q" class="rb-in" type="search" placeholder="Search activity, bed, crop\u2026" value="${esc(MR.q)}" data-mr="q" aria-label="Search the review board"></span>
+    <select class="rb-in" data-mr="fw" aria-label="Filter by worker"><option value="">All workers</option>${wk.map(w=>`<option value="${esc(w)}" ${MR.fWorker===w?'selected':''}>${esc(w)}</option>`).join('')}</select>
+    ${grps.length?`<span class="rb-seg">${allc('fGrp')}${grps.map(g=>chip('fGrp',g,g)).join('')}</span>`:''}
+    ${any?'<button class="rb-mini" style="margin-left:auto" data-mr="reset">Reset</button>':''}</div>
+    <div class="rb-frow" style="justify-content:space-between"><span class="rb-seg">${allc('fBay')}${bays.map(b=>chip('fBay',b,bayLabel(b))).join('')}</span>
+    <span class="rb-seg">${pre('x',ico('cal')+' Any date',!MR.dFrom&&!MR.dTo)}${pre(0,'Today',MR.dFrom===iso(0)&&MR.dTo===iso(0))}${pre(7,'7d',MR.dFrom===iso(-7)&&!MR.dTo)}${pre(30,'30d',MR.dFrom===iso(-30)&&!MR.dTo)}
+    <label class="mu" style="margin-left:6px">From <input type="date" class="rb-in" style="min-width:0;padding:4px 6px" value="${esc(MR.dFrom)}" data-mr="df"></label>
+    <label class="mu">To <input type="date" class="rb-in" style="min-width:0;padding:4px 6px" value="${esc(MR.dTo)}" data-mr="dt"></label></span></div></div>`}
+function bulk(v){const rows=v.f.filter(r=>(r.tab==='required'&&r.can)||(r.tab==='single'&&r.pending));if(!rows.length)return'';
+  const ids=rows.map(r=>r.tab==='required'?r.logId:r.key),n=ids.filter(i=>MR.sel.has(i)).length;
+  return`<div class="rb-bulk"><span class="mu">${rows.length} waiting for verification \u00b7 ${n} selected</span><button class="rb-mini" data-mr="all">Select this page</button><button class="rb-mini" data-mr="clear">Clear</button>
+    <button class="rbs-go" style="padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer" data-mr="apply" ${n&&!MR.busy?'':'disabled'}>Verify selected${n?' ('+n+')':''}</button>
+    <button class="rbs-close" style="padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer" data-mr="applyall" ${MR.busy?'disabled':''}>Verify all (${rows.length})</button></div>`}
+function pager(v){if(v.f.length<=PAGE)return`<div class="rb-pager"><span>${v.f.length} item${v.f.length===1?'':'s'}</span></div>`;
+  const a=v.p*PAGE+1,b=Math.min(v.f.length,(v.p+1)*PAGE);
+  return`<div class="rb-pager"><span>${a}\u2013${b} of ${v.f.length}</span><button class="rb-mini" data-mr="pg" data-d="-1" ${v.p?'':'disabled'}>\u2039 Prev</button><span>Page ${v.p+1} of ${v.pages}</span><button class="rb-mini" data-mr="pg" data-d="1" ${v.p<v.pages-1?'':'disabled'}>Next \u203A</button></div>`}
+function draw(){
+  const keep=mrbox.scrollTop,T=tabRows(),n=t=>waitingN(T[t]),total=n('required')+n('multi')+n('single'),v=view(MR.tab,T);
+  const cnt={required:n('required'),multi:n('multi'),single:n('single'),history:T.history.length};
+  const policy={required:'The required gate steps on each bed (the steps that unlock planting or release). Verify them here or on the bed.',
+    multi:"Work done by two or more workers on the same bed and activity. Check each worker's portion, then approve the activity once every portion is checked.",
+    single:'Work done by one worker. Verifying is logged with your name and the time.',history:'Everything verified in the last 30 days, newest first.'}[MR.tab];
+  const subtitle={required:'Verify the steps that unlock each bed',multi:'Review and approve multi-worker activities',single:'Verify single-worker work and maintenance',history:'Everything verified, newest first'}[MR.tab];
+  const scope=(MR.tab==='history'||MR.tab==='required')?policy:(MR.dFrom||MR.dTo?'Showing the dates you picked.':'Showing what is waiting plus work checked in the last '+ACTIVE_DAYS+' days.')+(MR.fBay?' Bay: '+bayLabel(MR.fBay)+'.':'');
+  const empty=v.all.length?'No items match the filters. <button class="rb-mini" data-mr="reset">Clear filters</button>'
+    :{required:'No required steps on any bed right now.',multi:'No multi-worker activities need review.',single:'Nothing waiting. Single-worker work from the last '+ACTIVE_DAYS+' days appears here.',history:'No verified work in the last 30 days.'}[MR.tab];
+  const table=v.f.length?`<div class="rb-wrap"><table class="rb-tbl"><thead><tr>${th('status','Status')}${th('activity','Activity')}${th('bed','Location &amp; Cohort')}${th('worker','Worker')}${th('when','Manager action \u00b7 time')}</tr></thead><tbody>${v.rows.map((r,i)=>trRow(r,v.rows[i-1])).join('')}</tbody></table></div>${pager(v)}`:`<div class="mu" style="padding:10px 0">${empty}</div>`;
+  const sp=(MR.tab==='multi'||MR.tab==='single')?side(T[MR.tab]):'';
+  mrbox.innerHTML=`<div class="rbx-head"><div><div class="rbx-title">Manager Review Board</div><div class="rbx-sub">${esc(subtitle)}</div></div>
+    <div class="rbx-x"><span class="rbx-count ${total?'':'ok'}" title="Waiting for your review">${total}</span><button class="btn o" data-mr="close">Close</button></div></div>
+    ${window.REVIEW_OK===false?'<div class="wn error">The deployed Code_GH.gs does not send the review list yet. Deploy the new version, then press Refresh.</div>':''}
+    <div class="rb-tabs" role="tablist">${TABS.map(t=>`<button role="tab" aria-selected="${MR.tab===t[0]}" class="${MR.tab===t[0]?'on':''}" data-mr="tab" data-k="${t[0]}">${ico(t[2])}<span>${esc(t[1])}</span><span class="cn ${cnt[t[0]]&&t[0]!=='history'?'w':''}">${cnt[t[0]]}</span></button>`).join('')}</div>
+    <div class="rb-scope">${esc(scope)}<details class="zt-help"><summary title="What this tab shows">?</summary><div class="zt-pop">${esc(policy)}</div></details></div>
+    ${filterBar(T[MR.tab==='history'?'history':MR.tab])}
+    <div class="rb-split"><div class="rb-main">${bulk(v)}${table}</div>${sp?`<div class="rb-side">${sp}</div>`:''}</div>
+    <div class="mu" role="status" aria-live="polite" style="margin-top:8px">${esc(MR.msg)}</div>`;
+  mrbox.scrollTop=keep;
+  if(MR.busy)mrbox.querySelectorAll('button[data-mr],input').forEach(x=>{if(x.dataset.mr!=='close')x.disabled=true})}
+
+/* ---- actions ---- */
+const resetView=()=>{MR.page={};MR.sel.clear();MR.focus='';MR.pc={}};
+const findRow=k=>{const T=tabRows();return[].concat(T.multi,T.single).find(r=>r.key===k)};
+async function run(fn,busyMsg){MR.busy=true;MR.msg=busyMsg;draw();
+  try{const m=await fn();MR.msg=m||''}catch(x){MR.msg=x.message}
+  finally{try{await load()}catch(e){}MR.busy=false;draw()}}
+function selectedIds(all){const T=tabRows();
+  if(MR.tab==='required'){const w=T.required.filter(r=>r.can).map(r=>r.logId);return all?w:w.filter(x=>MR.sel.has(x))}
+  const w=T.single.filter(r=>r.pending&&r.item).map(r=>r.item.id);return all?w:T.single.filter(r=>r.pending&&MR.sel.has(r.key)).map(r=>r.item.id)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mrev]');if(!b)return;
   if(IS_DEMO)return toast('Manager review needs the connected workbook');
   if(!canGen())return toast('Manager review is for the Manager role');
-  MR.msg='';MR.tab='required';mrov.style.display='flex';mrDraw()});
-mrbox.addEventListener('click',async e=>{const t=e.target.closest('[data-mr]');if(!t||MR.busy)return;const a=t.dataset.mr;
+  MR.msg='';resetView();mrov.style.display='flex';draw()});
+mrbox.addEventListener('click',async e=>{const t=e.target.closest('[data-mr]');if(!t||MR.busy)return;const a=t.dataset.mr,k=t.dataset.k;
+  if(['q','fw','df','dt'].indexOf(a)>=0)return;
   if(a==='close'){mrov.style.display='none';return}
-  if(a==='tab'){MR.tab=t.dataset.i;MR.msg='';mrDraw();return}
-  if(a==='sel'){const k=t.dataset.i;MR.sel.has(k)?MR.sel.delete(k):MR.sel.add(k);MR.msg='';mrDraw();return}
-  if(a==='gsel'){const k=t.dataset.i;MR.gsel.has(k)?MR.gsel.delete(k):MR.gsel.add(k);MR.msg='';mrDraw();return}
-  if(a==='all'){
-    if(MR.tab==='required')MR.sel=new Set(mrRows().filter(mrCan).map(r=>r.logId));
-    else MR.gsel=new Set(mrGroups(MR.tab==='multi').filter(g=>g.pending.length).map(g=>g.key));
-    mrDraw();return}
-  if(a==='apply'||a==='applyall'){
-    let ids=[],what='';
-    if(MR.tab==='required'){const w=mrRows().filter(mrCan).map(r=>r.logId);ids=a==='applyall'?w:w.filter(x=>MR.sel.has(x))}
-    else{const gs=mrGroups(MR.tab==='multi').filter(g=>g.pending.length&&(a==='applyall'||MR.gsel.has(g.key)));ids=gs.flatMap(g=>g.pending.map(r=>r.id))}
-    if(!ids.length){MR.msg='Select the work to verify first';mrDraw();return}
+  if(a==='tab'){MR.tab=k;MR.msg='';resetView();draw();return}
+  if(a==='focus'){MR.focus=MR.focus===k?'':k;draw();return}
+  if(a==='open'){MR.open[k]?delete MR.open[k]:MR.open[k]=true;draw();return}
+  if(a==='sel'||a==='seltog'){MR.sel.has(k)?MR.sel.delete(k):MR.sel.add(k);MR.msg='';draw();return}
+  if(a==='f'){MR[t.dataset.f]=t.dataset.v&&MR[t.dataset.f]===t.dataset.v?'':t.dataset.v;resetView();draw();return}
+  if(a==='pre'){const n=t.dataset.n;if(n==='x'){MR.dFrom=MR.dTo=''}else if(n==='0'){MR.dFrom=MR.dTo=iso(0)}else{MR.dFrom=iso(-n);MR.dTo=''}resetView();draw();return}
+  if(a==='reset'){MR.fBay=MR.fGrp=MR.fWorker=MR.q=MR.dFrom=MR.dTo='';resetView();draw();return}
+  if(a==='sort'){if(MR.sortK===k)MR.sortDir=-MR.sortDir;else{MR.sortK=k;MR.sortDir=1}MR.page={};draw();return}
+  if(a==='pg'){MR.page[MR.tab]=Math.max(0,(MR.page[MR.tab]||0)+Number(t.dataset.d));draw();return}
+  if(a==='pctog'){const m=MR.pc[k]=MR.pc[k]||{};m[t.dataset.i]?delete m[t.dataset.i]:m[t.dataset.i]=true;draw();return}
+  if(a==='pcall'){const r=findRow(k);if(!r)return;const aw=awaiting(r),on=aw.length&&aw.every(p=>(MR.pc[k]||{})[p.id]);MR.pc[k]={};if(!on)aw.forEach(p=>{MR.pc[k][p.id]=true});draw();return}
+  if(a==='all'){const T=tabRows(),v=view(MR.tab,T);v.rows.forEach(r=>{if(r.tab==='required'&&r.can)MR.sel.add(r.logId);else if(r.tab==='single'&&r.pending)MR.sel.add(r.key)});draw();return}
+  if(a==='clear'){MR.sel.clear();draw();return}
+  if(a==='pcgo'){const r=findRow(k);if(!r)return;const sel=MR.pc[k]||{},ids=awaiting(r).filter(p=>sel[p.id]).map(p=>p.id);if(!ids.length)return;
+    await run(async()=>{await api('checkPortion',{ids});delete MR.pc[k];return'Checked '+ids.length+' portion'+(ids.length>1?'s':'')+'.'},'Checking '+ids.length+'\u2026');return}
+  if(a==='approve'){const r=findRow(k);if(!r||r.state!=='ready')return;
+    if(!confirm('Verify '+r.act+' on '+r.bed+'?\n\nEvery worker portion is checked. This is logged with your name and the time. It does not release the bed.'))return;
+    await run(async()=>{await api('verifyWork',{ids:r.pendIds});MR.focus='';return'Verified '+r.act+' on '+r.bed+'.'},'Verifying\u2026');return}
+  if(a==='verone'){const r=findRow(k);if(!r||!r.item)return;
+    await run(async()=>{await api('verifyWork',{ids:[r.item.id]});MR.sel.delete(k);MR.focus='';return'Verified.'},'Verifying\u2026');return}
+  if(a==='apply'||a==='applyall'){const ids=selectedIds(a==='applyall');if(!ids.length){MR.msg='Select the work to verify first';draw();return}
     if(a==='applyall'&&!confirm('Verify all '+ids.length+' item'+(ids.length>1?'s':'')+'? Your name is recorded on each one.'))return;
-    MR.busy=true;MR.msg='Verifying '+ids.length+'…';mrDraw();
-    try{await api('verifyWork',{ids});MR.sel.clear();MR.gsel.clear();MR.msg='Verified '+ids.length+'.';await load()}
-    catch(x){MR.msg=x.message}
-    finally{MR.busy=false;mrDraw()}}
+    await run(async()=>{await api('verifyWork',{ids});MR.sel.clear();return'Verified '+ids.length+'.'},'Verifying '+ids.length+'\u2026');return}
 });
+mrbox.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&e.target.matches('.rbs-req.pick')){e.preventDefault();e.target.click()}});
+mrbox.addEventListener('input',e=>{const t=e.target;if(t.dataset.mr!=='q')return;const pos=t.selectionStart;MR.q=t.value;MR.page={};draw();const s=document.getElementById('mr-q');if(s){s.focus();try{s.setSelectionRange(pos,pos)}catch(x){}}});
+mrbox.addEventListener('change',e=>{const t=e.target,a=t.dataset.mr;
+  if(a==='fw'){MR.fWorker=t.value;resetView();draw()}
+  else if(a==='df'){MR.dFrom=t.value||'';resetView();draw()}
+  else if(a==='dt'){MR.dTo=t.value||'';resetView();draw()}});
 })();
 </script>
+
 </body></html>

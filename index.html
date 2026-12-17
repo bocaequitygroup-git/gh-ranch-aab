@@ -1222,4 +1222,43 @@ return}
 document.addEventListener('change',e=>{if(S.ar&&e.target.id=='ar-copy'){S.ar.copy=e.target.checked;arView()}});
 document.addEventListener('input',e=>{if(S.ar&&e.target.id=='ar-yr')S.ar.yr=e.target.value});
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&S.ar&&!S.ar.busy){S.ar=null;arView()}});
-</script></body></html>
+</script><style>#sfov .card{width:min(860px,96vw);max-height:92vh;overflow:auto;align-content:start}#sfov .sfr{border:1px solid var(--ln);border-radius:8px;padding:10px;display:grid;gap:8px}#sfov .f{display:flex;flex-wrap:wrap;gap:8px;align-items:end}#sfov label{display:grid;gap:2px;font-size:12px}#sfov input,#sfov select{font:inherit;padding:4px;max-width:100%}#sfov .bl{max-height:220px;overflow:auto;font-size:12px}#sfov .bl div{padding:3px 0;border-bottom:1px solid var(--ln)}</style>
+<div class="ov" id="sfov"><div class="card" role="dialog" aria-modal="true" aria-label="Shortfall crop"></div></div>
+<script>
+(()=>{
+let G=null;const ov=el('sfov'),box=ov.firstElementChild;
+const blank=()=>({crop:'',date:G.o.today,waves:1,perWave:1,block:'GH-1',beds:[]});
+const need=r=>Math.min(336,Math.max(0,(+r.waves||0)*(+r.perWave||0)));
+const opts=(list,v)=>list.map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('');
+const what=b=>[b.ready?'verified ready':'prep not verified',!b.ok&&'not active',b.perm&&'permanent: '+b.perm,b.pending&&'needs turnover',...b.crops.map(c=>`${c.name}: planting ${c.planted}, first harvest ${c.harvest}, bed free ${c.free}, ${c.ft} ft`)].filter(Boolean).join('; ');
+function draw(){
+const top=box.scrollTop,res=G.res,ok=res&&!res.errors.length&&!G.done;
+box.innerHTML=`<div class="row sp"><b style="font-size:16px">Shortfall crop</b></div>`+G.rows.map((r,i)=>{const beds=G.o.beds.filter(b=>b.block===r.block);
+const inp=(k,l,t)=>`<label>${l}<input type="${t}" data-i="${i}" data-k="${k}" value="${esc(r[k])}"${t==='number'?' min="1" style="width:80px"':''}></label>`;
+return `<div class="sfr"><div class="f"><label>Crop<select data-i="${i}" data-k="crop">${opts([['','Choose a crop'],...G.o.crops.map(c=>[c.id,c.name])],r.crop)}</select></label>${inp('date','Planting date','date')}${inp('waves','Waves (14 days apart)','number')}${inp('perWave','Beds/wave','number')}<label>Block<select data-i="${i}" data-k="block">${opts(['GH-1','GH-2','GH-3','GH-4'].map(x=>[x,x]),r.block)}</select></label>${G.rows.length>1?`<button class="btn o" data-sf="del" data-i="${i}" aria-label="Remove crop">✕</button>`:''}</div>
+<div style="font-size:12px"><b>Each pick needs the whole bed.</b> A bed shared with another crop on overlapping dates is rejected, even if it has free feet.</div>
+<div class="bl">${beds.map(b=>`<div><b>${esc(b.id)}</b>: ${esc(what(b))}</div>`).join('')||'No beds in this block.'}</div>
+<div class="f">${Array.from({length:need(r)},(_,s)=>`<label>Wave ${Math.floor(s/r.perWave)+1}, bed ${s%r.perWave+1}<select data-i="${i}" data-s="${s}">${opts([['','Pick a bed'],...beds.map(b=>[b.id,b.id])],r.beds[s]||'')}</select></label>`).join('')}</div></div>`}).join('')
++`<div><button class="btn o" data-sf="add">+ Add another crop</button></div><label>Why is this needed? (optional, saved on every cohort)<input data-k="reason" maxlength="300" placeholder="Restaurant order for 300 kg of kale" value="${esc(G.reason)}"></label>
+<div role="status">${G.msg?esc(G.msg):''}${res?(res.errors.length?res.errors.map(e=>`<div>${esc(e)}</div>`).join(''):res.rows.map(x=>`<div>${G.done?'Created':'Ready'}: ${esc(x.id)}, ${esc(x.name)} on ${esc(x.bed)}, ${x.date} to ${x.end}</div>`).join('')):''}</div>
+<div class="f"><button class="btn o" data-sf="check">Check window and beds</button><button class="btn" data-sf="create"${ok?'':' disabled'}>Create</button><button class="btn o" data-sf="close">${G.done?'Close':'Cancel'}</button></div>`;
+if(G.busy)box.querySelectorAll('button,input,select').forEach(x=>x.disabled=true);
+box.scrollTop=top}
+box.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(!G||G.busy)return;
+if(d.k==='reason')G.reason=t.value;else{const r=G.rows[d.i];if(d.s!==undefined)r.beds[d.s]=t.value;else{r[d.k]=t.value;if(d.k==='block')r.beds=[]}r.beds.length=Math.min(r.beds.length,need(r))}
+G.res=null;G.done=false;G.msg='';setTimeout(()=>G&&draw(),150)});   /* delay so a click on a button still lands */
+const send=()=>({reason:G.reason,items:G.rows.map(r=>({...r,beds:Array.from({length:need(r)},(_,s)=>r.beds[s]||'')}))});
+box.addEventListener('click',async e=>{const b=e.target.closest('[data-sf]');if(!b||!G||G.busy)return;const a=b.dataset.sf;
+if(a==='close'){G=null;ov.style.display='none';return}
+if(a==='add'||a==='del'){a==='add'?G.rows.push(blank()):G.rows.splice(b.dataset.i,1);G.res=null;G.done=false;draw();return}
+const payload=send();G.busy=true;G.msg=a==='check'?'Checking…':'Creating…';draw();
+try{G.res=await api(a==='check'?'sfCheck':'sfCreate',payload);G.msg='';
+if(a==='create'&&!G.res.errors.length){G.done=true;try{await load();all();G.o=await api('sfOptions')}catch(x){G.msg='Saved. Refresh the board to see the changes.'}}}
+catch(x){G.res=null;G.msg=x.message}
+G.busy=false;draw()});
+const btn=document.createElement('button');btn.textContent='Shortfall crop';btn.setAttribute('role','menuitem');el('plb').after(btn);
+btn.onclick=async()=>{if(IS_DEMO)return toast('Shortfall crop needs the connected workbook');if(!canGen())return toast('Shortfall crop is for the Manager role');
+try{const o=await api('sfOptions');G={o,reason:'',res:null,msg:''};G.rows=[blank()];ov.style.display='flex';draw()}catch(x){toast(x.message)}};
+})();
+</script>
+</body></html>

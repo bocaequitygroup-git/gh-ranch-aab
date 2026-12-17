@@ -160,7 +160,7 @@ async function api(action,payload){if(IS_DEMO)return{ok:true};const c=new AbortC
 try{const r=await fetch(WEB_APP_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:S.tok,...payload}),signal:c.signal});j=await r.json()}
 catch(e){S.net='offline';S.err='cannot reach web app';throw new Error('Could not reach the workbook')}finally{clearTimeout(t)}
 S.net='online';S.err='';if(!j.ok){if(j.error=='Session expired'){S.tok=null;S.user=null;S.needLogin=true;try{sessionStorage.removeItem('gh')}catch(x){}}throw new Error(j.error||'Workbook rejected the change')}return j}
-const WR=new Set(['gengo','vready','override','ovrow','ovapply','plant','ready','done','turn','term','move','verifybed','dispatch','dn','rt','appr','apprall','rej','nxassign']);
+const WR=new Set(['nrassign','gengo','vready','override','ovrow','ovapply','plant','ready','done','turn','term','move','verifybed','dispatch','dn','rt','appr','apprall','rej','nxassign']);
 async function load(){let r;try{r=await api('load')}catch(e){if(S.net!='offline')throw e;S.net='wait';try{drawTop()}catch(x){}r=await api('load')}   /* one automatic retry: the first call after idle is an Apps Script cold start */
 BAYS.length=BEDS.length=C.length=P.length=0;S.tasks.length=0;
 ACTS.length=0;ACTS.push(...(r.activities||[]));if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');BAYS.push(...r.bays);BEDS.push(...r.beds);C.push(...r.cohorts);P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i})));
@@ -193,7 +193,7 @@ el('svg').setAttribute('viewBox','0 0 780 '+y);el('svg').innerHTML=h}
 const dl=c=>c.dl||'Planting date';
 /* ---- Activity rules (mirrors ACTIVITIES_REFERENCE and the checks in Code_GH.gs): phase gate, prerequisite, required steps, manager override ---- */
 const STG={'Pre-Planting':['PRE_PLANTING',''],'Propagation':['PRE_PLANTING',''],'Planting':['PRE_PLANTING'],'Maintenance':['GROWING','HARVEST_READY'],'IPM & Calibration':['GROWING','HARVEST_READY',''],   // '' = bed with no cohort yet (empty or proposed): prep work can be assigned so gates can be unlocked
-'Harvest':['HARVEST_READY'],'Post-Harvest':['HARVEST_COMPLETE','TERMINATED']};
+'Harvest':['HARVEST_READY'],'Post-Harvest':['HARVEST_COMPLETE','TERMINATED','PRE_PLANTING','']};
 const STG_MSG={'Pre-Planting':'only before planting','Propagation':'only before planting','Maintenance':'not after harvest / before planting','IPM & Calibration':'not after harvest / before planting','Harvest':'needs manager maturity check','Post-Harvest':'after harvest is complete'};
 const applies=(a,bd)=>{const m=a.name.match(/\(Bays? ([\d &]+)\)/);return!m||!bd||m[1].split(/\D+/).includes(String(bd.bay).replace(/\D/g,''))};
 const isDone=(b,a)=>(DONE[b]||[]).includes(a.name),preOf=a=>a.pre?ACTS.find(x=>x.id==a.pre):null,depOf=a=>ACTS.filter(x=>x.pre==a.id);
@@ -208,7 +208,7 @@ const secOf=a=>(a.group==PMT||a.group==PMS)?3:(a.phase=='Harvest'||a.phase=='Pos
 const SEC={1:'Step 1: Bed base reset (post-harvest and clean-up)',2:'Step 2: Infrastructure prep (pre-planting)',3:'Step 3: Plant material check (ready to transplant / ready to seed)'};
 // What must happen on this bed before its next state change: required steps, with any unfinished prerequisites listed ahead of them.
 function flow(b){const c=cohortOf(b),bd=BEDS.find(x=>x.id==b),dn=DONE[b]||[],ov=OVR[b]||{},s=c?c.stage:'';
-const ph=s=='PRE_PLANTING'?(c.ver?['Planting']:['Pre-Planting']):s=='HARVEST_READY'?['Harvest']:s=='HARVEST_COMPLETE'?['Harvest','Post-Harvest']:s=='TERMINATED'?['Post-Harvest']:(!c&&propOf(b).length)?['Pre-Planting']:[];
+const ph=s=='PRE_PLANTING'?(c.ver?['Planting']:['Post-Harvest','Pre-Planting']):s=='HARVEST_READY'?['Harvest']:s=='HARVEST_COMPLETE'?['Harvest','Post-Harvest']:s=='TERMINATED'?['Post-Harvest']:(!c&&propOf(b).length)?['Post-Harvest','Pre-Planting']:[];
 const next=s=='PRE_PLANTING'?(c.ver?'Record planting date':'Verify bed ready to plant'):s=='GROWING'?'Verify harvest maturity':s=='HARVEST_READY'?'Mark harvest complete':s=='HARVEST_COMPLETE'||s=='TERMINATED'?'Verify bed ready and release':(!c&&propOf(b).length)?'Verify bed ready to plant':'';
 const steps=[],seen=new Set(),add=(a,gate)=>{if(seen.has(a.id))return;seen.add(a.id);const p=preOf(a);if(p&&!dn.includes(p.name)&&applies(p,bd))add(p,false);steps.push({a,gate})};
 ACTS.filter(a=>a.req=='Yes'&&ph.includes(a.phase)&&applies(a,bd)&&!pmSkip(a,c)).forEach(a=>add(a,true));
@@ -253,12 +253,13 @@ function gateInfo(b){const c=cohortOf(b),s=c?c.stage:'';if(!['','PRE_PLANTING','
 const bd=BEDS.find(x=>x.id==b),dn=DONE[b]||[],ov=OVR[b]||{},turn=s=='HARVEST_COMPLETE'||s=='TERMINATED',hist=HIST.some(x=>x.bed==b),gs=(GATES[b]||{steps:[]}).steps,
 phs=turn?(s=='TERMINATED'?['Post-Harvest','Pre-Planting']:['Harvest','Post-Harvest','Pre-Planting']):['Post-Harvest','Pre-Planting'];
 const rows=ACTS.filter(a=>phs.includes(a.phase)&&applies(a,bd)).sort((x,y)=>secOf(x)-secOf(y)||String(x.id).localeCompare(String(y.id),undefined,{numeric:true})).map(a=>{
-const done=dn.includes(a.name),skip=pmSkip(a,c),prep=a.phase=='Pre-Planting',counted=a.req=='Yes'&&!skip&&(turn?!prep:prep),g=gs.find(x=>x.act==a.name),t=tasksOf(b).find(x=>x.act==a.name)||null,o=done&&ov[a.name]||null,
+const done=dn.includes(a.name),skip=pmSkip(a,c),prep=a.phase=='Pre-Planting',counted=a.req=='Yes'&&!skip&&(turn?!prep:true),g=gs.find(x=>x.act==a.name),t=tasksOf(b).find(x=>x.act==a.name)||null,o=done&&ov[a.name]||null,
 ver=!!o||(done&&(g?g.status=='VERIFIED':!!(c&&c.ver)));let tag='',note='';
 if(!counted){if(skip){tag='not for this crop';note=c?(a.group==PMT?'transplant crops only':'direct-seeded crops only'):'applies once a crop is assigned'}
 else if(turn&&prep){tag='starts after turnover';note='pre-planting begins once the turnover is verified'}
 else if(!turn&&!prep){tag=hist?'cleared at turnover':'no previous harvest';note=hist?'verified at the last turnover that released this bed':'this bed has not been harvested yet'}
 else{tag='optional';note='not required for availability'}}
+if(counted&&!done&&!prep&&!turn&&!hist&&/terminate cohort|harvest complete/i.test(a.name))note='no previous harvest: this bed has not been harvested yet';
 return{a,done,ver,g,t,o,skip,counted,tag,note}});
 const cr=rows.filter(r=>r.counted),left=cr.filter(r=>!r.done).length,wait=cr.filter(r=>r.done&&!r.ver).length;
 return{c,s,turn,rows,left,wait,total:cr.length,ready:!!c&&s=='PRE_PLANTING'&&!!c.ver}}
@@ -498,28 +499,42 @@ return `<div class="card"><b>Plan vs active</b><div class="pv"><div class="pvc" 
 function nrIrr(b){const c=cohortOf(b);
 return `<div class="card"><b>&#128167; Irrigation profile</b><div class="mu" style="margin-top:4px">${c?esc(c.crop)+' is not planted yet, so there is no water requirement until planting.':'No active crop on this bed, so there is no water requirement.'}</div></div>`}
 function nrHead(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b).length,done=g.total-g.left,
- lab=g.turn?'Post-harvest activities':'Pre-planting activities',plan=c?c.id:pr?pr.id:'',win=c?c.win:(pr&&pr.win)||'';
+ lab=g.turn?'POST-HARVEST ACTIVITIES':'PRE-PLANTING ACTIVITIES';
  const T=[['Overview','Overview',''],['Required','Required '+done+'/'+g.total,''],['Release','Verify &amp; release',''],['Activity','Activities &#128274;','Only the required steps can be assigned until the bed is verified ready']];
  if(ex)T.push(['Exceptions','Exceptions '+ex,'']);
- return `<div class="row sp"><h2>Bed ${esc(b)}</h2><button class="btn o" data-a="close">Close</button></div><div class="mu">${esc(bayName(b))} &middot; GREENHOUSE bed &middot; ${lab}</div>`
- +(plan?'<div class="mu">Plan: '+esc(plan)+' | Window: '+(win?esc(win):dBlank)+'</div>':'')
- +nrPlanVs(b)+nrIrr(b)
+ return `<div class="row sp"><span><span class="mu">Current</span> <b>${c?esc(c.crop)+' &middot; '+esc(c.id):'No crop assigned'}</b></span><span class="row"><span class="mu">Updated ${S.upd||'-'}</span><button class="chip" data-a="refresh">Refresh</button></span></div>`
+ +`<div class="row sp" style="margin-top:6px"><h2>Bed ${esc(b)}</h2><button class="btn o" data-a="close">&#10005;</button></div><div class="mu">${esc(bayName(b))} &middot; GREENHOUSE bed</div><div style="font-weight:700;letter-spacing:.03em;margin:2px 0 6px">${lab}</div>`
  +`<div class="tabs">${T.map(t=>`<button class="${S.tab==t[0]?'on':''}" data-t="${t[0]}" ${t[2]?'title="'+t[2]+'"':''}>${t[1]}</button>`).join('')}</div>`}
-const nrNext=b=>{const n=nextStep(b);if(!n.head)return '';const ex=exOf(b).length,er=S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b>That did not work:</b> '+esc(S.nxErr)+'</div>':'',
+function nrAssignBar(b){const gi=gateInfo(b),open=gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).map(r=>r.a.name),sel=S.picked.filter(p=>open.includes(p.act)).length||0,wk=S.nxW||(WORKERS[0]||{}).id,dd=S.nxD||'0';
+ return `<div class="card"><div class="row sp"><b>Assign open steps</b><span class="mu">${sel} selected of ${open.length} open</span></div><div class="row" style="margin-top:6px"><button class="chip" data-a="nrall">Select all open</button><button class="chip" data-a="clrp">Clear selection</button></div>
+ <div class="row" style="margin-top:8px"><select id="nxw">${WORKERS.map(w=>`<option value="${esc(w.id)}" ${w.id==wk?'selected':''}>${esc(w.name)} (${S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length} open)</option>`).join('')}</select><select id="nxd"><option value="0" ${dd=='0'?'selected':''}>Today</option><option value="1" ${dd=='1'?'selected':''}>Tomorrow</option></select><button class="btn" data-a="nrassign" ${open.length?'':'disabled'}>Assign ${sel?sel+' selected':'open'} step${(sel||open.length)>1?'s':''}</button></div></div>`}
+function nrSteps(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],tg=(x,col)=>`<span class="tag" style="background:${col};color:#fff">${x}</span>`;
+ const rows=g.rows.filter(r=>r.counted||r.done||r.t);
+ const li=rows.map((r,i)=>{const a=r.a,w=r.done||r.t?'':why(a,b),can=!r.done&&!r.t&&!w,on=S.picked.some(p=>p.act==a.name);
+  const st=r.o?tg('overridden','#C77700')+' <span class="mu">'+esc(r.o.by)+': '+esc(r.o.reason)+'</span>':r.ver?tg('verified','#2e7d32')+(r.g&&r.g.by?' <span class="mu">'+esc(r.g.by)+'</span>':''):r.done?tg('done: awaiting verification','#5B8FC9'):r.t?tg(esc(String(r.t.st).toLowerCase()),'#5B8FC9')+' <span class="mu">'+esc(r.t.w)+'</span>':'<span class="mu">'+esc(r.note&&!w?r.note:w||'open')+'</span>';
+  const ov=!r.done?` <span class="mu">&mdash;</span> <label style="cursor:pointer;color:#1a6fd4;text-decoration:underline" title="Tick to override this step"><input type="checkbox" data-a="ovchk" data-i="${esc(a.name)}" ${S.ovSet.has(a.name)?'checked':''}> override</label>`:'';
+  return (i==0||secOf(rows[i-1].a)!=secOf(a)?`<div style="margin-top:10px"><b>${SEC[secOf(a)]}</b></div>`:'')+`<div style="padding:6px 0 6px 9px;border-bottom:1px solid var(--ln);border-left:4px solid ${r.ver||r.done?'#2e7d32':'#C77700'}"><label style="${can||r.done?'':'opacity:.85'}"><input type="checkbox" data-a="pick" data-i="${esc(a.name)}" ${on?'checked':''} ${can?'':'disabled'}> <b>${esc(a.id)}: ${esc(a.name)}</b> <span class="mu">${esc(a.phase)}</span></label><div style="margin-left:22px">${st}${ov}</div></div>`}).join('');
+ const pi=(()=>{const cc=c||(pr?{id:pr.id,crop:pr.crop}:null);const x=cc?propInfo(cc):'';return x?x.replace('<b>Propagation info</b>','<b>&#8505; Propagation Info</b>'):''})();
+ return (li||'<div class="mu" style="padding:4px 0">No required steps for this bed.</div>')
+  +`<div style="margin-top:10px"><b>Step 3: Propagation (for information only; does not affect bed release)</b></div>`+pi
+  +`<div class="card"><b>&#8505; Propagation verification</b> <span class="mu">Info</span><div class="mu" style="margin-top:4px;font-size:13px">${c?'The manager verifies propagation (rule R01) before Transplanting can be assigned or started. This does not affect releasing the bed.':'Applies once a cohort is assigned: the manager verifies propagation (rule R01) before Transplanting can be assigned or started. This does not affect releasing the bed.'}</div></div>`}
+const nrNext=b=>{const n=nextStep(b);if(!n.head)return '';const g=gateInfo(b),ex=exOf(b).length,er=S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b>That did not work:</b> '+esc(S.nxErr)+'</div>':'',
  go=(a,arg,lbl,cls)=>`<button class="btn ${cls||''}" data-a="${a}" ${arg?'data-i="'+esc(arg)+'"':''}>${esc(lbl)}</button>`;
- const act=(n.date?`<input type="date" id="pd" value="${d(0)}" max="${d(0)}"> `:'')+(n.btn?go(n.btn,n.arg,n.lbl,n.sec?'o':''):n.tab?`<button class="btn" data-t="${n.tab}">${esc(n.lbl)}</button>`:'')+(n.altBtn?' '+go(n.altBtn,n.altArg,n.altLbl,'o'):'');
- return `<div class="nx" style="border-color:${n.col}"><div class="k">What to do next</div><h3 style="color:${n.col}">${esc(n.head)}</h3><div class="mu" style="font-size:13px">${n.text}</div>${act?'<div class="row" style="margin-top:8px">'+act+'</div>':''}${er}${ex?'<div class="wn error">'+ex+' open exception'+(ex>1?'s':'')+' on this bed. See the Exceptions tab.</div>':''}</div>`};
+ const head=g.left?'Required activities incomplete':n.head,text=g.left?'':'<div class="mu" style="font-size:13px">'+n.text+'</div>';
+ const act=(n.date?`<input type="date" id="pd" value="${d(0)}" max="${d(0)}"> `:'')+(g.left?`<button class="btn" data-a="nrscroll">Assign Open Steps</button>`:n.btn?go(n.btn,n.arg,n.lbl,n.sec?'o':''):n.tab?`<button class="btn" data-t="${n.tab}">${esc(n.lbl)}</button>`:'')+(!g.left&&n.altBtn?' '+go(n.altBtn,n.altArg,n.altLbl,'o'):'');
+ return `<div class="nx" style="border-color:${n.col}"><div class="k">What to do next</div><h3 style="color:${n.col}">${esc(head)}</h3>${text}${act?'<div class="row" style="margin-top:8px">'+act+'</div>':''}${er}${ex?'<div class="wn error">'+ex+' open exception'+(ex>1?'s':'')+' on this bed. See the Exceptions tab.</div>':''}</div>`};
 function nrDispatches(b){return `<b>Active dispatches on ${esc(b)}</b>`+(tasksOf(b).map(t=>`<div class="card row sp"><span>${esc(t.act)}<div class="mu">${esc(t.w)} - ${t.date} - ${t.st.toLowerCase()}${t.mins!==''&&t.mins!=null?' - '+t.mins+' min active':''}${t.pr?' - paused: '+esc(t.pr):''}</div></span><span class="row"><button class="btn o" data-a="rt" data-i="${t.i}">Reassign</button><button class="btn" data-a="dn" data-i="${t.i}">Close</button></span></div>`).join('')||'<p class="mu">No task is assigned or running on this bed.</p>')}
-function nrOverview(b){const c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b);
- return `<div class="card"><div class="row sp"><span class="mu">Current</span><b>${c?esc(c.crop)+' &middot; '+esc(c.id):pr?'No crop assigned (proposed: '+esc(pName(pr))+')':'No crop assigned'}</b></div></div>`
+function nrOverview(b){const c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b),cc=c?c.id:pr?pr.id:'',win=c?c.win:(pr&&pr.win)||'';
+ return (cc?'<div class="mu">Plan: '+esc(cc)+' | Window: '+(win?esc(win):dBlank)+'</div>':'')+nrPlanVs(b)+nrIrr(b)
  +nrNext(b)+liveCard(b)+occCard(b)+emptyOcc(b)+winCard(b)+pastDue(b)
  +(ex.length?ex.map(e=>`<div class="card row sp"><span>${esc(e.type)} <span class="tag" style="background:${e.sev=='HIGH'?'#B3261E':'#C77700'}">${e.sev}</span><div class="mu">${esc(e.note)} - ${e.open?'open':'resolved'}</div></span>${e.open?`<button class="btn" data-a="res" data-i="${e.id}">Resolve</button>`:''}</div>`).join(''):'')
  +`<div class="card"><div class="row"><input id="xt" placeholder="Report an issue on this bed"><select id="xs"><option>HIGH</option><option>MEDIUM</option></select><button class="btn o" data-a="addx">Add exception</button></div></div>`
  +waterCard(b)+profile(b,state(b))}
-function nrRequired(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],cand=g.rows.filter(r=>!r.done).map(r=>r.a);
- return readyCard(b)+ovPanel(cand)+propInfo(c||(pr?{id:pr.id,crop:pr.crop}:null))
- +(c?'':'<div class="card"><b>Propagation verification</b> <span class="mu">(info)</span><div class="mu" style="margin-top:4px;font-size:13px">Applies once a cohort is assigned: the manager verifies propagation (rule R01) before Transplanting can be assigned or started. This does not affect releasing the bed.</div></div>')
- +nrNext(b)+nrDispatches(b)}
+function nrRequired(b){const g=gateInfo(b),cand=g.rows.filter(r=>!r.done&&(r.counted||r.t)).map(r=>r.a),col=g.left?'#B3261E':'#C77700',done=g.total-g.left,
+ head=g.turn?(g.left?'POST-HARVEST STEPS OPEN':'VERIFY TURNOVER'):g.left?'NOT READY TO PLANT':g.c?'ALL STEPS DONE: VERIFY BED READY':'STEPS COMPLETE',
+ msg=g.left?g.left+' of '+g.total+' required step'+(g.total>1?'s':'')+' still open. '+(g.turn?'The bed cannot be released until all are done and a manager verifies the turnover.':'Planting is blocked until all are done and a manager verifies the bed ready.'):(g.c?'All required steps are done. Verify the bed ready to unlock planting.':'All required steps are done. The bed is clear once a crop is approved for it.');
+ return `<div class="card" style="border:2px solid ${col}"><b style="color:${col}">${head}</b><div class="mu">${done} / ${g.total} verified</div><div class="mu" style="margin-top:4px">${msg}</div>${nrSteps(b)}</div>`
+ +nrAssignBar(b)+ovPanel(cand)+nrNext(b)+nrDispatches(b)+profile(b,state(b))}
 function nrRelease(b){const g=gateInfo(b);
  return (g.left?`<div class="card" style="border:2px solid #B3261E"><b style="color:#B3261E">&#128274; Locked</b><div class="mu">${g.left} required step${g.left>1?'s':''} still open. Verify and release unlock when every required step is done or overridden. <button class="chip" data-t="Required">Show required steps</button></div></div>`:nrNext(b))}
 function side(){if(S.queue)return drawQueue();const b=S.sel;if(!b){el('side').innerHTML='<h2>Select a bed</h2><p class="mu">Tap a bed on the map to see its cohort, dispatch tasks and handle exceptions. Open the assignment queue to review proposed bed placements.</p>';return}
@@ -610,7 +625,7 @@ box.innerHTML=`<div class="row sp"><b style="font-size:16px">Season planning</b>
 <div id="gres">${g.res?genRes(g.res):''}</div>`;genStatus()}
 function drawGenView(){const o=el('ov2'),g=S.gen;o.style.display=g?'flex':'none';if(g&&g.render){g.render=false;drawGen();if(g.fresh){g.fresh=false;const x=el('g-year');if(x)x.focus()}}}
 document.addEventListener('click',async e=>{const pl0=el('pl');if(pl0)S.psc=pl0.scrollTop;const ov0=el('ovr');if(ov0)S.ovWhy=ov0.value;const t=e.target.closest('[data-a],[data-f],[data-v],[data-b],[data-t],[data-c]');if(!t)return;const D=t.dataset,b=S.sel,c=b&&cohortOf(b);
-if(D.f)S.filt=D.f;else if(D.v)S.view=D.v;else if(D.b){S.sel=D.b;S.queue=false;S.tab='Overview';S.multi=false;S.picked=[];S.extra=new Set();S.cat='ALL';S.ovSet=new Set();S.ovWhy=''}else if(D.t){S.tab=D.t;S.multi=false}else if(D.c)S.cat=D.c;
+if(D.f)S.filt=D.f;else if(D.v)S.view=D.v;else if(D.b){S.sel=D.b;S.queue=false;S.tab=notReady(D.b)?'Required':'Overview';S.multi=false;S.picked=[];S.extra=new Set();S.cat='ALL';S.ovSet=new Set();S.ovWhy=''}else if(D.t){S.tab=D.t;S.multi=false}else if(D.c)S.cat=D.c;
 else try{if(WR.has(D.a)){if(S.busy)return;S.busy=true;if(t.tagName=='BUTTON'){t.dataset.txt=t.textContent;t.disabled=true;t.textContent='Working...'}}S.nxErr='';switch(D.a){case'close':S.sel=null;S.queue=false;break;case'queue':S.queue=true;break;case'theme':document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark';break;
 case'login':if(IS_DEMO){S.user=!S.user;toast(S.user?'Logged in':'Logged out')}else{if(S.tok)api('logout').catch(()=>{});S.tok=null;S.user=null;S.needLogin=true;try{sessionStorage.removeItem('gh')}catch(x){}}break;
 case'dologin':{const r=await api('login',{user:el('lu').value,pin:el('lp').value,app:'ranch_aab',device:navigator.userAgent});S.tok=r.token;S.user=r.user;S.needLogin=false;el('lp').value='';try{sessionStorage.setItem('gh',JSON.stringify({tok:r.token,user:r.user}))}catch(x){}await load();break}
@@ -620,6 +635,9 @@ case'asgone':S.picked=[{act:D.i,crew:null}];S.multi=true;break;case'asgmany':S.m
 case'clrp':S.picked=[];break;case'xb':S.extra.has(D.i)?S.extra.delete(D.i):S.extra.add(D.i);break;case'clrb':S.extra=new Set();break;case'allb':{const bd0=BEDS.find(x=>x.id==S.sel);BEDS.filter(x=>x.bay==bd0.bay&&x.id!=S.sel&&x.ok&&!S.picked.some(p=>{const a=ACTS.find(z=>z.name==p.act);return a&&why(a,x.id)})).forEach(x=>S.extra.add(x.id));break}case'pick':{const i=S.picked.findIndex(q=>q.act==D.i);i<0?S.picked.push({act:D.i,crew:null}):S.picked.splice(i,1);break}case'rmp':S.picked.splice(+D.i,1);break;case'cust':{const q=S.picked[+D.i];q.crew=q.crew?null:[...S.crew];break}
 case'pwk':{const q=S.picked[+D.i];q.crew=q.crew.includes(D.w)?q.crew.filter(x=>x!=D.w):[...q.crew,D.w];break}
 case'ovrow':{const act=D.i,rs=prompt('Override "'+act+'" on '+b+'. This counts the step as complete and is logged with your name.\n\nWritten reason (required):');if(!rs||!rs.trim())break;await api('override',{bed:b,act,reason:rs.trim()});(DONE[b]=DONE[b]||[]).push(act);(OVR[b]=OVR[b]||{})[act]={by:(S.user&&S.user.name)||'you',reason:rs.trim()};toast('Override logged');break}
+case'nrall':{const gi=gateInfo(b);gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).forEach(r=>{if(!S.picked.some(p=>p.act==r.a.name))S.picked.push({act:r.a.name,crew:null})});break}
+case'nrscroll':{const x=el('nxw');if(x)x.scrollIntoView({block:'center'});return}
+case'nrassign':{const w=(el('nxw')||{}).value,dt=d(+((el('nxd')||{}).value||0)),gi=gateInfo(b),open=gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).map(r=>r.a),sel=open.filter(a=>S.picked.some(p=>p.act==a.name)),todo=sel.length?sel:open;S.nxW=w;S.nxD=String(+((el('nxd')||{}).value||0));if(!w){toast('Choose a worker');return}if(!todo.length){toast('Nothing left to assign right now');return}let n=0;for(const a of todo){const k={i:S.tasks.length,bed:b,act:a.name,w,date:dt,st:'ASSIGNED'};const x=await api('dispatch',k);k.sid=x.sid;S.tasks.push(k);n++}S.picked=S.picked.filter(p=>!todo.some(a=>a.name==p.act));toast('Assigned '+n+' step'+(n>1?'s':'')+' to '+((WORKERS.find(z=>z.id==w)||{}).name||w));break}
 case'ovchk':S.ovSet.has(D.i)?S.ovSet.delete(D.i):S.ovSet.add(D.i);break;
 case'ovall':{const g=gateInfo(b),f=flow(b);(g?g.rows:f.rows).filter(r=>!r.done).forEach(r=>S.ovSet.add(r.a.name));break}
 case'ovnone':S.ovSet=new Set();break;

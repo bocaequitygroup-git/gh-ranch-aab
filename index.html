@@ -116,7 +116,7 @@ nav .dd.open .ddm{display:flex}nav .dd.open .ddt{background:#ffffff40}nav .ddm b
 nav .dd:not(:has(.ddm button:not([style*="display: none"]))){display:none}
 </style></head><body>
 <nav><h1>Activity Assignment Board - Ngapori Ranch Greenhouse</h1><span class="pill" id="net"></span>
-<div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Planning &#9662;</button><div class="ddm" role="menu"><button data-a="plan" id="plb" role="menuitem">Season planning</button><button data-a="pcal" id="pcb" role="menuitem">Production calendars</button><button data-a="cprof" id="cpb" role="menuitem">Crop profile</button><button data-a="opl" id="opb" role="menuitem">Operation planner</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">People &#9662;</button><div class="ddm" role="menu"><button data-a="tmopen" id="tmb" role="menuitem">Team</button><button data-a="lhopen" id="lhb" role="menuitem">Labor hours</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Records &#9662;</button><div class="ddm" role="menu"><button data-a="archopen" id="arb" role="menuitem">Archive</button><button data-wl="open" id="wlb" role="menuitem" style="display:none">&#128167; Log water</button></div></div><button data-a="onemany">One worker to many beds</button><button data-a="refresh">Refresh</button><button data-a="theme">Theme</button><button data-a="login" id="lg">Log out</button></nav>
+<div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Planning &#9662;</button><div class="ddm" role="menu"><button data-a="plan" id="plb" role="menuitem">Season planning</button><button data-a="pcal" id="pcb" role="menuitem">Production calendars</button><button data-a="cprof" id="cpb" role="menuitem">Crop profile</button><button data-a="opl" id="opb" role="menuitem">Operation planner</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">People &#9662;</button><div class="ddm" role="menu"><button data-a="tmopen" id="tmb" role="menuitem">Team</button><button data-a="lhopen" id="lhb" role="menuitem">Labor hours</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Records &#9662;</button><div class="ddm" role="menu"><button data-a="archopen" id="arb" role="menuitem">Archive</button><button data-wl="open" id="wlb" role="menuitem" style="display:none">&#128167; Log water</button></div></div><button data-mrev="1">Manager review</button><button data-a="onemany">One worker to many beds</button><button data-a="refresh">Refresh</button><button data-a="theme">Theme</button><button data-a="login" id="lg">Log out</button></nav>
 <script>
 /* nav dropdowns: one open at a time; closes on item click, outside click or Escape */
 (function(){const dds=[...document.querySelectorAll('nav .dd')];
@@ -1457,6 +1457,49 @@ box.innerHTML='<b style="font-size:16px">Shortfall crop</b><div class="mu" style
 try{const o=await api('sfOptions');G={o,reason:'',res:null,msg:''};G.rows=[blank()];draw()}
 catch(x){ov.style.display='none';toast(x.message)}
 finally{btn.disabled=false;btn.textContent='Shortfall crop'}};
+})();
+</script>
+<div class="ov" id="mrov" style="z-index:19"><div class="card" role="dialog" aria-modal="true" aria-label="Manager review" id="mrbox" style="width:min(720px,96vw);max-height:90vh;overflow:auto"></div></div>
+<script>
+(()=>{
+const MR={tab:'required',sel:new Set(),busy:false,msg:''};
+const mrov=document.getElementById('mrov'),mrbox=document.getElementById('mrbox');
+const MR_LABEL={OPEN:['Not done','#C77700'],ASSIGNED:['Assigned','#5B8FC9'],IN_PROGRESS:['In progress','#5B8FC9'],DONE:['Done, awaiting verification','#5B8FC9'],VERIFIED:['Verified','#2e7d32']};
+// every required step on every bed that is working through a gate (from the server's gate list)
+function mrRows(){const out=[];Object.keys(GATES).sort().forEach(bed=>{const g=GATES[bed];(g&&g.steps||[]).forEach(s=>out.push({bed,kind:g.kind,cohort:g.cohort||'',act:s.act,id:s.id,status:String(s.status||'OPEN').toUpperCase(),logId:s.logId?String(s.logId):'',worker:s.worker||'',by:s.by||''}))});return out}
+const mrCan=r=>r.status==='DONE'&&!!r.logId;
+function mrDraw(){
+  const rows=mrRows(),req=rows.filter(r=>r.status!=='VERIFIED'),ver=rows.filter(r=>r.status==='VERIFIED');
+  const list=MR.tab==='verified'?ver:req,can=list.filter(mrCan),selN=can.filter(r=>MR.sel.has(r.logId)).length;
+  const tabs=[['required','Required activities',req.length],['verified','Verified',ver.length]].map(([k,l,n])=>`<button class="chip ${MR.tab===k?'on':''}" data-mr="tab" data-i="${k}" aria-pressed="${MR.tab===k}">${l} ${n}</button>`).join('');
+  const body=list.map(r=>{const L=MR_LABEL[r.status]||[r.status,'#889'],ok=mrCan(r);
+    return `<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln);align-items:center"><span style="display:flex;gap:8px;align-items:center;min-width:0">${ok?`<input type="checkbox" data-mr="sel" data-i="${esc(r.logId)}" ${MR.sel.has(r.logId)?'checked':''} aria-label="Select for verification">`:'<span style="width:16px"></span>'}<span><b>${esc(r.bed)}</b> ${esc(r.act)}<br><span class="mu">${esc(r.cohort?r.cohort+' · ':'')}${r.worker?esc(r.worker):'No worker yet'}${r.status==='VERIFIED'&&r.by?' · verified by '+esc(r.by):''}</span></span></span><span class="tag" style="background:${L[1]};color:#fff">${esc(L[0])}</span></div>`}).join('');
+  mrbox.innerHTML=`<div class="row sp"><b style="font-size:16px">Manager review</b><button class="btn o" data-mr="close">Close</button></div>
+  <div class="mu">Required steps for beds working through pre-planting and turnover. Verify completed steps one at a time or in bulk. Each verification is recorded with your name.</div>
+  <div class="row" style="margin:8px 0">${tabs}</div>
+  ${MR.tab==='required'?`<div class="row sp" style="margin-bottom:6px"><span class="mu">${can.length} waiting for verification · ${selN} selected</span><span class="row"><button class="btn o" data-mr="all" ${can.length?'':'disabled'}>Select all</button><button class="btn" data-mr="apply" ${selN?'':'disabled'}>Verify selected (${selN})</button><button class="btn" data-mr="applyall" ${can.length?'':'disabled'}>Verify all (${can.length})</button></span></div>`:''}
+  <div style="max-height:60vh;overflow:auto">${body||'<div class="empty">'+(MR.tab==='verified'?'No verified steps yet.':'No required steps are waiting.')+'</div>'}</div>
+  <div class="mu" role="status" aria-live="polite">${esc(MR.msg)}</div>`;
+  mrbox.querySelectorAll('button,input').forEach(x=>{if(x.dataset.mr!=='close')x.disabled=x.disabled||MR.busy});
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mrev]');if(!b)return;
+  if(IS_DEMO)return toast('Manager review needs the connected workbook');
+  if(!canGen())return toast('Manager review is for the Manager role');
+  MR.msg='';MR.tab='required';mrov.style.display='flex';mrDraw()});
+mrbox.addEventListener('click',async e=>{const t=e.target.closest('[data-mr]');if(!t||MR.busy)return;const a=t.dataset.mr;
+  if(a==='close'){mrov.style.display='none';return}
+  if(a==='tab'){MR.tab=t.dataset.i;MR.msg='';mrDraw();return}
+  if(a==='sel'){const k=t.dataset.i;MR.sel.has(k)?MR.sel.delete(k):MR.sel.add(k);MR.msg='';mrDraw();return}
+  if(a==='all'){MR.sel=new Set(mrRows().filter(mrCan).map(r=>r.logId));mrDraw();return}
+  if(a==='apply'||a==='applyall'){
+    const can=mrRows().filter(mrCan).map(r=>r.logId),ids=a==='applyall'?can:can.filter(x=>MR.sel.has(x));
+    if(!ids.length){MR.msg='Select the steps to verify first';mrDraw();return}
+    if(a==='applyall'&&!confirm('Verify all '+ids.length+' completed steps? Your name is recorded on each one.'))return;
+    MR.busy=true;MR.msg='Verifying '+ids.length+' step'+(ids.length>1?'s':'')+'…';mrDraw();
+    try{await api('verifyWork',{ids});ids.forEach(x=>MR.sel.delete(x));MR.msg='Verified '+ids.length+' step'+(ids.length>1?'s':'')+'.';await load()}
+    catch(x){MR.msg=x.message}
+    finally{MR.busy=false;mrDraw()}}
+});
 })();
 </script>
 </body></html>

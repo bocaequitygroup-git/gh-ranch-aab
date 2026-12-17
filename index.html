@@ -1232,22 +1232,22 @@ const blank=()=>({crop:'',date:'',waves:1,perWave:1,gap:14,prop:'',propNote:'',b
 const need=r=>Math.min(336,Math.max(0,(+r.waves||0)*(+r.perWave||0)));
 const add=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
 const opts=(list,v)=>list.map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('');
-const what=b=>[b.ready?'verified ready':'prep not verified',!b.ok&&'not active',b.perm&&'permanent: '+b.perm,b.pending&&'needs turnover',...b.crops.map(c=>`${c.name}: planting ${c.planted}, first harvest ${c.harvest}, bed free ${c.free}`)].filter(Boolean).join('; ');
+const what=b=>[b.ready?'prep verified':'prep still to do',!b.ok&&'not active',b.perm&&'permanent: '+b.perm,b.pending&&'needs turnover',...b.crops.map(c=>`${c.name}: planting ${c.planted}, first harvest ${c.harvest}, bed free ${c.free}`)].filter(Boolean).join('; ');
 function part(r,i){
 const c=G.o.crops.find(x=>x.id===r.crop),inp=(k,l,t)=>`<label>${l}<input type="${t}" data-i="${i}" data-k="${k}" value="${esc(r[k])}"${t==='number'?' min="1" style="width:80px"':''}></label>`;
 let h=`<div class="f"><label>Crop<select data-i="${i}" data-k="crop">${opts([['','Choose a crop'],...G.o.crops.map(c=>[c.id,c.name])],r.crop)}</select></label>${inp('date','Planting date (DOB)','date')}${G.rows.length>1?`<button class="btn o" data-sf="del" data-i="${i}" aria-label="Remove crop">✕</button>`:''}</div>`;
 if(!c||!r.date)return h;
 const stop=m=>h+`<div role="alert"><b>${esc(m)}</b></div>`;
 if(c.pre===null||!c.hmin||!c.bay)return stop('This crop is missing propagation days, harvest days or designated beds in the workbook.');
-h+=`<div>${c.pre>0?`Propagation ${add(r.date,-c.pre)} to ${r.date} (${c.pre} days). `:''}Planting ${r.date}. Harvest ready ${add(r.date,c.hmin)} to ${add(r.date,c.hmax)}.</div>`;
+h+=`<div>${c.pre>0?`Propagation ${add(r.date,-c.pre)} to ${r.date} (${c.pre} days). `:'Direct sown, so no propagation is needed. '}Planting ${r.date}. Harvest ready ${add(r.date,c.hmin)} to ${add(r.date,c.hmax)}.</div>`;
 if(c.pre>0){h+=`<div class="f"><label>Propagation<select data-i="${i}" data-k="prop">${opts([['','Choose'],['scheduled','Schedule it in the propagation system'],['underway','Ready or in progress'],['override','Override (note required)']],r.prop)}</select></label>${r.prop==='override'?inp('propNote','Why override?','text'):''}</div>`;
 if(r.prop==='scheduled')h+=`<div>Open the propagation system to start and track this crop by ${add(r.date,-c.pre)}. ${PROPAGATION_URL?`<a href="${esc(PROPAGATION_URL)}" target="_blank" rel="noopener">Open propagation system</a>`:''}</div>`}
 h+=`<div>Designated bay: <b>${esc(c.bay)}</b>. Each pick takes the whole bed.</div><div class="f">${inp('waves','Waves','number')}${inp('perWave','Beds/wave','number')}${r.waves>1?inp('gap','Days between waves','number'):''}</div>`;
 const beds=G.o.beds.filter(b=>b.block===c.bay),taken=G.rows.slice(0,i).flatMap(x=>x.beds);
 h+=`<div class="bl">${beds.map(b=>`<div><b>${esc(b.id)}</b>: ${esc(what(b))}</div>`).join('')}</div>`;
 for(let w=0;w<r.waves&&w<12;w++){const d=add(r.date,w*r.gap),end=add(d,c.hmax+c.win+G.o.turn);
-const free=beds.filter(b=>b.ok&&b.ready&&!b.perm&&!b.pending&&!taken.includes(b.id)&&!b.crops.some(x=>x.planted<end&&x.free>d));
-if(free.length<r.perWave)return stop(`No bed is available for wave ${w+1} (${d} to ${end}) in ${c.bay}. ${free.length} free and verified ready, ${+r.perWave} needed.`);
+const free=beds.filter(b=>b.ok&&!b.perm&&!b.pending&&!taken.includes(b.id)&&!b.crops.some(x=>x.planted<end&&x.free>d));
+if(free.length<r.perWave)return stop(`No bed is available for wave ${w+1} (${d} to ${end}) in ${c.bay}. ${free.length} free, ${+r.perWave} needed.`);
 h+=`<div class="f">${Array.from({length:+r.perWave},(_,k)=>{const s=w*r.perWave+k,mine=r.beds.filter((x,j)=>j!==s);return `<label>Wave ${w+1} (${d}), bed ${k+1}<select data-i="${i}" data-s="${s}">${opts([['','Pick a bed'],...free.filter(b=>!mine.includes(b.id)).map(b=>[b.id,b.id])],r.beds[s]||'')}</select></label>`}).join('')}</div>`}
 return h}
 const line=x=>`<div><b>${esc(x.id)}</b> (shortfall): ${esc(x.bay)}, ${esc(x.bed)}, wave ${x.reqWave}. Propagation ${x.propStart?x.propStart+' to '+x.date+', ':''}${esc(x.prop.toLowerCase())}. Planting ${x.date}. Harvest ready ${x.hFrom} to ${x.hTo}.</div>`;

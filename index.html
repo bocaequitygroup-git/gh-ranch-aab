@@ -165,7 +165,7 @@ async function load(){let r;try{r=await api('load')}catch(e){if(S.net!='offline'
 BAYS.length=BEDS.length=C.length=P.length=0;S.tasks.length=0;
 ACTS.length=0;ACTS.push(...(r.activities||[]));if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);C.push(...r.cohorts);P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i})));
 if(r.workers&&r.workers.length){WORKERS.length=0;WORKERS.push(...r.workers)}
-if(window.pcApply)pcApply(r.prop,r.plan,r.ops);HIST.length=0;HIST.push(...(r.history||[]));Object.keys(DONE).forEach(k=>delete DONE[k]);Object.assign(DONE,r.done||{});RECENT.length=0;RECENT.push(...(r.recent||[]));OVLOG.length=0;OVLOG.push(...(r.ovLog||[]));Object.keys(OVR).forEach(k=>delete OVR[k]);Object.assign(OVR,r.ovr||{});Object.keys(GATES).forEach(k=>delete GATES[k]);(r.gates||[]).forEach(g=>{GATES[g.bed]=g});S.upd=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+if(window.pcApply)pcApply(r.prop,r.plan,r.ops);HIST.length=0;HIST.push(...(r.history||[]));Object.keys(DONE).forEach(k=>delete DONE[k]);Object.assign(DONE,r.done||{});RECENT.length=0;RECENT.push(...(r.recent||[]));OVLOG.length=0;OVLOG.push(...(r.ovLog||[]));Object.keys(OVR).forEach(k=>delete OVR[k]);Object.assign(OVR,r.ovr||{});Object.keys(GATES).forEach(k=>delete GATES[k]);(r.gates||[]).forEach(g=>{GATES[g.bed]=g});window.REVIEW=Array.isArray(r.review)?r.review:[];window.REVIEW_OK=Array.isArray(r.review);S.upd=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 const cohortOf=b=>{const L=C.filter(c=>c.bed==b),rk={HARVEST_READY:0,GROWING:1,PRE_PLANTING:2},live=L.filter(c=>c.stage in rk).sort((x,y)=>rk[x.stage]-rk[y.stage]||String(x.dob||'9').localeCompare(String(y.dob||'9')));return live[0]||L[0]};   /* a bed can hold several cohorts (e.g. perennials): the one in the ground wins over one still waiting to be planted */
 const propOf=b=>P.filter(p=>p.rec==b);
 const exOf=b=>EX.filter(e=>e.bed==b&&e.open);
@@ -1462,25 +1462,49 @@ finally{btn.disabled=false;btn.textContent='Shortfall crop'}};
 <div class="ov" id="mrov" style="z-index:19"><div class="card" role="dialog" aria-modal="true" aria-label="Manager review" id="mrbox" style="width:min(720px,96vw);max-height:90vh;overflow:auto"></div></div>
 <script>
 (()=>{
-const MR={tab:'required',sel:new Set(),busy:false,msg:''};
+const MR={tab:'required',sel:new Set(),gsel:new Set(),busy:false,msg:''};
 const mrov=document.getElementById('mrov'),mrbox=document.getElementById('mrbox');
+const MR_TABS=[['required','Required activities'],['multi','Multi-worker approvals'],['single','Single-worker & maintenance'],['history','Activity history']];
 const MR_LABEL={OPEN:['Not done','#C77700'],ASSIGNED:['Assigned','#5B8FC9'],IN_PROGRESS:['In progress','#5B8FC9'],DONE:['Done, awaiting verification','#5B8FC9'],VERIFIED:['Verified','#2e7d32']};
-// every required step on every bed that is working through a gate (from the server's gate list)
-function mrRows(){const out=[];Object.keys(GATES).sort().forEach(bed=>{const g=GATES[bed];(g&&g.steps||[]).forEach(s=>out.push({bed,kind:g.kind,cohort:g.cohort||'',act:s.act,id:s.id,status:String(s.status||'OPEN').toUpperCase(),logId:s.logId?String(s.logId):'',worker:s.worker||'',by:s.by||''}))});return out}
+const DAY=864e5;
+// Required activities: every required step on each bed working through a gate (the server's gate list).
+function mrRows(){const out=[];Object.keys(GATES).sort().forEach(bed=>{const g=GATES[bed];(g&&g.steps||[]).forEach(s=>out.push({bed,cohort:g.cohort||'',act:s.act,status:String(s.status||'OPEN').toUpperCase(),logId:s.logId?String(s.logId):'',worker:s.worker||'',by:s.by||''}))});return out}
 const mrCan=r=>r.status==='DONE'&&!!r.logId;
+// Completed work that is not a required gate step, grouped into one card per bed + activity + day.
+// Two or more workers in a group = shared (multi-worker) work; one worker = single-worker work.
+function mrGroups(multi){const m={};(window.REVIEW||[]).filter(r=>!r.req).forEach(r=>{const k=r.bed+'|'+r.act+'|'+new Date(r.end).toDateString();(m[k]=m[k]||[]).push(r)});
+  return Object.keys(m).map(k=>{const rs=m[k],workers=[...new Set(rs.map(r=>r.worker))];return {key:k,rows:rs,workers,isMulti:workers.length>1,pending:rs.filter(r=>!r.verBy),bed:rs[0].bed,act:rs[0].act,end:Math.max(...rs.map(r=>r.end))}})
+    .filter(g=>multi?g.isMulti:!g.isMulti).sort((x,y)=>y.end-x.end)}
+const fmtT=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+function mrHistory(){const cut=Date.now()-200*DAY;return (window.REVIEW||[]).filter(r=>r.verBy&&r.verAt&&r.verAt>=cut).sort((x,y)=>y.verAt-x.verAt).slice(0,300)}
+function mrCounts(){return{required:mrRows().filter(mrCan).length,multi:mrGroups(true).filter(g=>g.pending.length).length,single:mrGroups(false).filter(g=>g.pending.length).length,history:mrHistory().length}}
+function mrToolbar(total,selN,onApply,onAll,allLabel){return `<div class="row sp" style="margin-bottom:6px"><span class="mu">${total} waiting for verification · ${selN} selected</span><span class="row"><button class="btn o" data-mr="all" ${total?'':'disabled'}>${allLabel}</button><button class="btn" data-mr="apply" ${selN?'':'disabled'}>Verify selected (${selN})</button><button class="btn" data-mr="applyall" ${total?'':'disabled'}>Verify all (${total})</button></span></div>`}
 function mrDraw(){
-  const rows=mrRows(),req=rows.filter(r=>r.status!=='VERIFIED'),ver=rows.filter(r=>r.status==='VERIFIED');
-  const list=MR.tab==='verified'?ver:req,can=list.filter(mrCan),selN=can.filter(r=>MR.sel.has(r.logId)).length;
-  const tabs=[['required','Required activities',req.length],['verified','Verified',ver.length]].map(([k,l,n])=>`<button class="chip ${MR.tab===k?'on':''}" data-mr="tab" data-i="${k}" aria-pressed="${MR.tab===k}">${l} ${n}</button>`).join('');
-  const body=list.map(r=>{const L=MR_LABEL[r.status]||[r.status,'#889'],ok=mrCan(r);
-    return `<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln);align-items:center"><span style="display:flex;gap:8px;align-items:center;min-width:0">${ok?`<input type="checkbox" data-mr="sel" data-i="${esc(r.logId)}" ${MR.sel.has(r.logId)?'checked':''} aria-label="Select for verification">`:'<span style="width:16px"></span>'}<span><b>${esc(r.bed)}</b> ${esc(r.act)}<br><span class="mu">${esc(r.cohort?r.cohort+' · ':'')}${r.worker?esc(r.worker):'No worker yet'}${r.status==='VERIFIED'&&r.by?' · verified by '+esc(r.by):''}</span></span></span><span class="tag" style="background:${L[1]};color:#fff">${esc(L[0])}</span></div>`}).join('');
+  const C=mrCounts();let body='',bar='';
+  if(MR.tab==='required'){
+    const rows=mrRows(),waiting=rows.filter(mrCan),selN=waiting.filter(r=>MR.sel.has(r.logId)).length;
+    bar=mrToolbar(waiting.length,selN,'','','Select all');
+    body=rows.filter(r=>r.status!=='VERIFIED'||true).map(r=>{const L=MR_LABEL[r.status]||[r.status,'#889'],ok=mrCan(r);
+      return `<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln);align-items:center"><span style="display:flex;gap:8px;align-items:center;min-width:0">${ok?`<input type="checkbox" data-mr="sel" data-i="${esc(r.logId)}" ${MR.sel.has(r.logId)?'checked':''} aria-label="Select for verification">`:'<span style="width:16px"></span>'}<span><b>${esc(r.bed)}</b> ${esc(r.act)}<br><span class="mu">${esc(r.cohort?r.cohort+' · ':'')}${r.worker?esc(r.worker):'No worker yet'}${r.status==='VERIFIED'&&r.by?' · verified by '+esc(r.by):''}</span></span></span><span class="tag" style="background:${L[1]};color:#fff">${esc(L[0])}</span></div>`}).join('');
+    if(!body)body='<div class="empty">No required steps on any bed right now.</div>';
+  } else if(MR.tab==='multi'||MR.tab==='single'){
+    const groups=mrGroups(MR.tab==='multi'),pend=groups.filter(g=>g.pending.length),selN=pend.filter(g=>MR.gsel.has(g.key)).length;
+    bar=mrToolbar(pend.length,selN,'','',"Select all");
+    body=groups.map(g=>{const done=!g.pending.length,ids=g.pending.map(r=>r.id);
+      return `<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln);align-items:center"><span style="display:flex;gap:8px;align-items:center;min-width:0">${done?'<span style="width:16px"></span>':`<input type="checkbox" data-mr="gsel" data-i="${esc(g.key)}" ${MR.gsel.has(g.key)?'checked':''} aria-label="Select for verification">`}<span><b>${esc(g.bed)}</b> ${esc(g.act)}<br><span class="mu">${esc(g.workers.join(', '))} · ${esc(fmtT(g.end))}${g.rows.length>1?' · '+g.rows.length+' portions':''}</span></span></span><span class="tag" style="background:${done?'#2e7d32':'#C77700'};color:#fff">${done?'Verified':'Waiting for verification'}</span></div>`}).join('');
+    if(!body)body=`<div class="empty">${MR.tab==='multi'?'No shared work waiting in the last 200 days.':'No single-worker work waiting.'}</div>`;
+  } else {
+    body=mrHistory().map(r=>`<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln);align-items:center"><span><b>${esc(r.bed)}</b> ${esc(r.act)}<br><span class="mu">${esc(r.worker)} · done ${esc(fmtT(r.end))}</span></span><span class="mu" style="text-align:right">verified by ${esc(r.verBy)}<br>${esc(fmtT(r.verAt))}</span></div>`).join('')||'<div class="empty">No verified work in the last 200 days.</div>';
+  }
+  const tabs=MR_TABS.map(([k,l])=>`<button class="chip ${MR.tab===k?'on':''}" data-mr="tab" data-i="${k}" aria-pressed="${MR.tab===k}">${l} ${C[k]}</button>`).join('');
   mrbox.innerHTML=`<div class="row sp"><b style="font-size:16px">Manager review</b><button class="btn o" data-mr="close">Close</button></div>
-  <div class="mu">Required steps for beds working through pre-planting and turnover. Verify completed steps one at a time or in bulk. Each verification is recorded with your name.</div>
-  <div class="row" style="margin:8px 0">${tabs}</div>
-  ${MR.tab==='required'?`<div class="row sp" style="margin-bottom:6px"><span class="mu">${can.length} waiting for verification · ${selN} selected</span><span class="row"><button class="btn o" data-mr="all" ${can.length?'':'disabled'}>Select all</button><button class="btn" data-mr="apply" ${selN?'':'disabled'}>Verify selected (${selN})</button><button class="btn" data-mr="applyall" ${can.length?'':'disabled'}>Verify all (${can.length})</button></span></div>`:''}
-  <div style="max-height:60vh;overflow:auto">${body||'<div class="empty">'+(MR.tab==='verified'?'No verified steps yet.':'No required steps are waiting.')+'</div>'}</div>
+  <div class="mu">Required and shared work waiting for your check, plus the recent history. Verify one at a time or in bulk. Each verification is recorded with your name.</div>
+  ${window.REVIEW_OK===false?'<div class="wn error">The deployed Code_GH.gs does not send the review list yet. Deploy the new version, then press Refresh.</div>':''}
+  <div class="row" style="margin:8px 0;flex-wrap:wrap">${tabs}</div>
+  ${bar}
+  <div style="max-height:58vh;overflow:auto">${body}</div>
   <div class="mu" role="status" aria-live="polite">${esc(MR.msg)}</div>`;
-  mrbox.querySelectorAll('button,input').forEach(x=>{if(x.dataset.mr!=='close')x.disabled=x.disabled||MR.busy});
+  mrbox.querySelectorAll('button,input').forEach(x=>{if(x.dataset.mr!=='close'&&MR.busy)x.disabled=true});
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mrev]');if(!b)return;
   if(IS_DEMO)return toast('Manager review needs the connected workbook');
@@ -1490,13 +1514,19 @@ mrbox.addEventListener('click',async e=>{const t=e.target.closest('[data-mr]');i
   if(a==='close'){mrov.style.display='none';return}
   if(a==='tab'){MR.tab=t.dataset.i;MR.msg='';mrDraw();return}
   if(a==='sel'){const k=t.dataset.i;MR.sel.has(k)?MR.sel.delete(k):MR.sel.add(k);MR.msg='';mrDraw();return}
-  if(a==='all'){MR.sel=new Set(mrRows().filter(mrCan).map(r=>r.logId));mrDraw();return}
+  if(a==='gsel'){const k=t.dataset.i;MR.gsel.has(k)?MR.gsel.delete(k):MR.gsel.add(k);MR.msg='';mrDraw();return}
+  if(a==='all'){
+    if(MR.tab==='required')MR.sel=new Set(mrRows().filter(mrCan).map(r=>r.logId));
+    else MR.gsel=new Set(mrGroups(MR.tab==='multi').filter(g=>g.pending.length).map(g=>g.key));
+    mrDraw();return}
   if(a==='apply'||a==='applyall'){
-    const can=mrRows().filter(mrCan).map(r=>r.logId),ids=a==='applyall'?can:can.filter(x=>MR.sel.has(x));
-    if(!ids.length){MR.msg='Select the steps to verify first';mrDraw();return}
-    if(a==='applyall'&&!confirm('Verify all '+ids.length+' completed steps? Your name is recorded on each one.'))return;
-    MR.busy=true;MR.msg='Verifying '+ids.length+' step'+(ids.length>1?'s':'')+'…';mrDraw();
-    try{await api('verifyWork',{ids});ids.forEach(x=>MR.sel.delete(x));MR.msg='Verified '+ids.length+' step'+(ids.length>1?'s':'')+'.';await load()}
+    let ids=[],what='';
+    if(MR.tab==='required'){const w=mrRows().filter(mrCan).map(r=>r.logId);ids=a==='applyall'?w:w.filter(x=>MR.sel.has(x))}
+    else{const gs=mrGroups(MR.tab==='multi').filter(g=>g.pending.length&&(a==='applyall'||MR.gsel.has(g.key)));ids=gs.flatMap(g=>g.pending.map(r=>r.id))}
+    if(!ids.length){MR.msg='Select the work to verify first';mrDraw();return}
+    if(a==='applyall'&&!confirm('Verify all '+ids.length+' item'+(ids.length>1?'s':'')+'? Your name is recorded on each one.'))return;
+    MR.busy=true;MR.msg='Verifying '+ids.length+'…';mrDraw();
+    try{await api('verifyWork',{ids});MR.sel.clear();MR.gsel.clear();MR.msg='Verified '+ids.length+'.';await load()}
     catch(x){MR.msg=x.message}
     finally{MR.busy=false;mrDraw()}}
 });

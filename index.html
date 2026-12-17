@@ -493,6 +493,58 @@ return nextCard(b,true)+liveCard(b)+flowCard(b)+propInfo(cohortOf(b))
 +recentCard(b)+(state(b)=='POST_HARVEST'?`<p><button class="btn" data-a="turn" ${flow(b).left?'disabled':''}>Verify bed ready and release</button></p>`:'')}
 
 /* ---- NOT READY TO PLANT beds: dedicated layout (header with plan / plan vs active / irrigation, then Overview | Required | Verify & release | Activities) ---- */
+/* ---- Bulk "Assign activities" dialog (opened from What to do next > Assign Open Steps): pick many activities, give each one or more workers, set the day, create all tasks ---- */
+const amD=o=>{const x=new Date();x.setDate(x.getDate()+o);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const AM={b:'',sel:new Set(),crew:{},q:'',cat:'ALL',date:'',busy:false,err:''};
+const amGl=a=>String(a.group||'').trim()||a.phase;
+function amCands(b){const bd=BEDS.find(x=>x.id==b),c=cohortOf(b);return ACTS.filter(a=>applies(a,bd)&&a.phase!='Planting'&&!pmSkip(a,c)&&!isDone(b,a)&&!tasksOf(b).some(t=>t.act==a.name)&&!why(a,b)).sort((x,y)=>(x.req=='Yes'?0:1)-(y.req=='Yes'?0:1)||String(x.id).localeCompare(String(y.id),undefined,{numeric:true}))}
+const amShown=()=>{const q=AM.q.trim().toLowerCase();return amCands(AM.b).filter(a=>(AM.cat=='ALL'||amGl(a)==AM.cat)&&(!q||(a.name+' '+a.id+' '+(a.desc||'')).toLowerCase().includes(q)))};
+function amOpen(b){const C=amCands(b),req=C.filter(a=>a.req=='Yes'),pk=S.picked.map(p=>p.act).filter(n=>C.some(a=>a.name==n));
+ Object.assign(AM,{b,sel:new Set(pk.length?pk:req.map(a=>a.name)),crew:{},q:'',cat:'ALL',date:amD(0),busy:false,err:''});
+ const w=S.crew.size?[...S.crew]:[];if(w.length)AM.sel.forEach(n=>AM.crew[n]=w.slice());amRender();el('amov').style.display='flex'}
+function amList(){const L=amShown();let h='',last='';
+ L.forEach(a=>{const sec=a.req=='Yes'?'REQUIRED WORKFLOW':'OTHER ACTIVITIES';if(sec!=last){h+=`<div class="mu" style="font-weight:700;letter-spacing:.04em;margin:8px 0 4px">${sec}</div>`;last=sec}
+  const on=AM.sel.has(a.name);h+=`<label style="display:block;padding:8px 10px;margin-bottom:4px;border-radius:8px;cursor:pointer;background:${on?'#e4f2e6':'transparent'};border:1px solid ${on?'#9bc9a1':'var(--ln)'}"><input type="checkbox" data-amck="${esc(a.name)}" ${on?'checked':''}> <b>${esc(a.id)}: ${esc(a.name)}</b>${a.desc?'<div class="mu" style="font-size:12px;margin-left:22px">'+esc(a.desc)+'</div>':''}</label>`});
+ return h||'<div class="mu" style="padding:8px">No activities match.</div>'}
+function amRender(){const o=el('amov')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'amov',className:'ov'})),b=AM.b,C=amCands(b),cats=[...new Set(C.map(amGl))],
+ picked=C.filter(a=>AM.sel.has(a.name)),tasks=picked.reduce((n,a)=>n+(AM.crew[a.name]||[]).length,0),miss=picked.filter(a=>!(AM.crew[a.name]||[]).length).length,
+ wopt=ex=>'<option value="">+ Add another worker...</option>'+WORKERS.filter(w=>!ex.includes(w.id)).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join(''),nm=id=>(WORKERS.find(w=>w.id==id)||{name:id}).name;
+ const cur=tasksOf(b);
+ o.innerHTML=`<div class="card" role="dialog" aria-modal="true" aria-label="Assign activities" style="width:min(960px,96vw);max-height:92vh;overflow:auto;gap:12px">
+ <div class="row sp"><b style="font-size:18px">Assign activities &middot; Bed ${esc(b)}</b><button class="btn o" data-am="close">Close</button></div>
+ ${AM.err?'<div class="wn error" style="font-size:13px">'+esc(AM.err)+'</div>':''}
+ <details open class="card" style="margin:0"><summary style="cursor:pointer"><b>ALREADY ASSIGNED ON THIS BED</b> <span class="mu">${cur.length}</span></summary>${cur.map(t=>`<div class="mu" style="padding:3px 0">${esc(t.act)} &middot; ${esc(nm(t.w))} &middot; ${esc(t.date||'')} &middot; ${esc(String(t.st).toLowerCase())}</div>`).join('')||'<div class="mu" style="text-align:center;padding:6px">No task is assigned or running on this bed.</div>'}</details>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start">
+ <div class="card" style="margin:0;width:auto"><b>1 &middot; PICK ACTIVITIES</b>
+  <div class="row"><button class="chip ${AM.cat=='ALL'?'on':''}" data-am="cat" data-v="ALL">All ${C.length}</button>${cats.map(k=>`<button class="chip ${AM.cat==k?'on':''}" data-am="cat" data-v="${esc(k)}">${esc(k)} ${C.filter(a=>amGl(a)==k).length}</button>`).join('')}</div>
+  <input id="amq" placeholder="Search activities..." value="${esc(AM.q)}">
+  <div class="row"><button class="chip" data-am="selshown">Select all shown</button><button class="chip" data-am="deselshown">Deselect shown</button></div>
+  <div id="amlist" style="max-height:340px;overflow:auto">${amList()}</div></div>
+ <div class="card" style="margin:0;width:auto"><b>2 &middot; CHOOSE WHO DOES EACH (${picked.length})</b>
+  <div class="mu" style="font-size:12px">Shortcut: add one worker to ALL ${picked.length} selected activities</div>
+  <select data-amsel="all"><option value="">Choose worker...</option>${WORKERS.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select>
+  <div style="max-height:340px;overflow:auto;display:grid;gap:8px">${picked.map(a=>{const ws=AM.crew[a.name]||[];return `<div class="card" style="margin:0;width:auto;padding:10px"><div class="row sp"><b>${esc(a.id)}: ${esc(a.name)}</b><button class="chip" data-am="unpick" data-act="${esc(a.name)}" title="Remove this activity">&times;</button></div><div class="row">${ws.map(w=>`<span class="tag" style="background:#e4f2e6;color:#12201a">${esc(nm(w))} <a href="#" data-am="rmw" data-act="${esc(a.name)}" data-w="${esc(w)}" style="color:inherit;text-decoration:none">&times;</a></span>`).join('')||'<span class="mu" style="color:#B3261E">No worker yet</span>'}</div><select data-amadd="${esc(a.name)}">${wopt(ws)}</select></div>`}).join('')||'<div class="mu">Tick activities on the left.</div>'}</div></div></div>
+ <div class="row"><b>Schedule</b><button class="chip ${AM.date==amD(0)?'on':''}" data-am="when" data-v="0">Today</button><button class="chip ${AM.date==amD(1)?'on':''}" data-am="when" data-v="1">Tomorrow</button><input type="date" data-amdate="1" value="${esc(AM.date)}"></div>
+ <div class="mu">${picked.length} activit${picked.length==1?'y':'ies'} &rarr; ${tasks} task${tasks==1?'':'s'} to create${miss?' <span style="color:#B3261E">&middot; '+miss+' still need a worker</span>':''}</div>
+ <div class="row"><button class="btn" data-am="go" ${AM.busy||!picked.length||miss?'disabled':''} style="flex:1">${AM.busy?'Assigning...':'Assign '+tasks+' task'+(tasks==1?'':'s')}</button><button class="btn o" data-am="close">Cancel</button></div></div>`}
+function amClose(){const o=el('amov');if(o&&!AM.busy)o.style.display='none'}
+async function amGo(){const b=AM.b,C=amCands(b),acts=C.filter(a=>AM.sel.has(a.name));if(!acts.length||acts.some(a=>!(AM.crew[a.name]||[]).length)){toast('Give every selected activity a worker');return}
+ AM.busy=true;AM.err='';amRender();let n=0;const bad=[];
+ for(const a of acts)for(const w of AM.crew[a.name]){try{const k={i:S.tasks.length,bed:b,act:a.name,w,date:AM.date,st:'ASSIGNED'};const x=await api('dispatch',k);k.sid=x.sid;S.tasks.push(k);n++;AM.sel.delete(a.name)}catch(e){bad.push(a.id+' '+a.name+': '+(e.message||e))}}
+ AM.busy=false;S.picked=[];
+ if(bad.length){AM.err=n+' task'+(n==1?'':'s')+' created; '+bad.length+' failed: '+bad.join(' | ');amRender()}else{el('amov').style.display='none';toast('Created '+n+' task'+(n==1?'':'s'))}
+ all()}
+document.addEventListener('click',e=>{const o=el('amov');if(!o||o.style.display!='flex')return;if(e.target===o){amClose();return}const t=e.target.closest('[data-am]');if(!t||!o.contains(t))return;e.preventDefault();const a=t.dataset.am,sh=()=>amShown().map(x=>x.name);
+ if(a=='close')amClose();else if(a=='cat'){AM.cat=t.dataset.v;amRender()}else if(a=='selshown'){sh().forEach(n=>AM.sel.add(n));amRender()}else if(a=='deselshown'){sh().forEach(n=>AM.sel.delete(n));amRender()}
+ else if(a=='unpick'){AM.sel.delete(t.dataset.act);amRender()}else if(a=='rmw'){AM.crew[t.dataset.act]=(AM.crew[t.dataset.act]||[]).filter(w=>w!=t.dataset.w);amRender()}
+ else if(a=='when'){AM.date=amD(+t.dataset.v);amRender()}else if(a=='go')amGo()});
+document.addEventListener('change',e=>{const o=el('amov'),t=e.target;if(!o||o.style.display!='flex'||!o.contains(t))return;
+ if(t.dataset.amck!=null){t.checked?AM.sel.add(t.dataset.amck):AM.sel.delete(t.dataset.amck);amRender()}
+ else if(t.dataset.amadd!=null){if(t.value){const k=t.dataset.amadd;AM.crew[k]=[...(AM.crew[k]||[]),t.value]}amRender()}
+ else if(t.dataset.amsel=='all'){if(t.value)amCands(AM.b).filter(a=>AM.sel.has(a.name)).forEach(a=>{const c=AM.crew[a.name]||[];if(!c.includes(t.value))AM.crew[a.name]=[...c,t.value]});amRender()}
+ else if(t.dataset.amdate){if(t.value)AM.date=t.value;amRender()}});
+document.addEventListener('input',e=>{if(e.target.id=='amq'){AM.q=e.target.value;const l=el('amlist');if(l)l.innerHTML=amList()}});
+document.addEventListener('keydown',e=>{const o=el('amov');if(e.key=='Escape'&&o&&o.style.display=='flex')amClose()});
 function notReady(b){const g=gateInfo(b);return !!g&&!g.ready&&(g.total>0||g.turn||!!g.c)}
 function nrPlanVs(b){const c=cohortOf(b);if(c)return planVsActive(b);const pr=propOf(b)[0];if(!pr)return '';
 return `<div class="card"><b>Plan vs active</b><div class="pv"><div class="pvc" style="border-color:#64748B"><div class="k">Baseline plan (review only)</div><b>${esc(pr.id)} &middot; ${esc(pName(pr))}</b><div class="mu">${pr.win?'Window: '+esc(pr.win)+'<br>':''}${pr.date?'Planned: '+esc(pr.date):'Planned date not recorded'}</div></div><div class="pvc" style="border-color:#059669"><div class="k">Active</div><b>None yet</b><div class="mu">Not planted yet</div></div></div></div>`}
@@ -506,7 +558,7 @@ function nrHead(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b).
  +`<div class="row sp" style="margin-top:6px"><h2>Bed ${esc(b)}</h2><button class="btn o" data-a="close">&#10005;</button></div><div class="mu">${esc(bayName(b))} &middot; GREENHOUSE bed</div><div style="font-weight:700;letter-spacing:.03em;margin:2px 0 6px">${lab}</div>`
  +`<div class="tabs">${T.map(t=>`<button class="${S.tab==t[0]?'on':''}" data-t="${t[0]}" ${t[2]?'title="'+t[2]+'"':''}>${t[1]}</button>`).join('')}</div>`}
 function nrAssignBar(b){const gi=gateInfo(b),open=gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).map(r=>r.a.name),sel=S.picked.filter(p=>open.includes(p.act)).length||0,wk=S.nxW||(WORKERS[0]||{}).id,dd=S.nxD||'0';
- return (!IS_DEMO&&S.build!='2026-12-16-postharvest-gate'?'<div class="wn error" style="font-size:13px"><b>The deployed Code_GH.gs is out of date</b> (build: '+esc(S.build||'none')+'). Post-harvest steps cannot be assigned until you deploy the new version: Deploy &gt; Manage deployments &gt; edit &gt; New version.</div>':'')+(S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b>Assign result:</b> '+esc(S.nxErr)+'</div>':'')+`<div class="card"><div class="row sp"><b>Assign open steps</b><span class="mu">${sel} selected of ${open.length} open</span></div><div class="row" style="margin-top:6px"><button class="chip" data-a="nrall">Select all open</button><button class="chip" data-a="clrp">Clear selection</button></div>
+ return (!IS_DEMO&&S.build!='2026-12-16-postharvest-gate'?'<div class="wn error" style="font-size:13px"><b>The deployed Code_GH.gs is out of date</b> (build: '+esc(S.build||'none')+'). Post-harvest steps cannot be assigned until you deploy the new version: Deploy &gt; Manage deployments &gt; edit &gt; New version.</div>':'')+(S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b>Assign result:</b> '+esc(S.nxErr)+'</div>':'')+`<div class="card"><div class="row sp"><b>Assign open steps</b><span class="mu">${sel} selected of ${open.length} open</span></div><div class="row" style="margin-top:6px"><button class="chip" data-a="nrall">Select all open</button><button class="chip" data-a="clrp">Clear selection</button><button class="btn o" data-a="nrscroll">Bulk assign...</button></div>
  <div class="row" style="margin-top:8px"><select id="nxw">${WORKERS.map(w=>`<option value="${esc(w.id)}" ${w.id==wk?'selected':''}>${esc(w.name)} (${S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length} open)</option>`).join('')}</select><select id="nxd"><option value="0" ${dd=='0'?'selected':''}>Today</option><option value="1" ${dd=='1'?'selected':''}>Tomorrow</option></select><button class="btn" data-a="nrassign" ${open.length?'':'disabled'}>Assign ${sel?sel+' selected':'open'} step${(sel||open.length)>1?'s':''}</button></div></div>`}
 function nrSteps(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],tg=(x,col)=>`<span class="tag" style="background:${col};color:#fff">${x}</span>`;
  const rows=g.rows.filter(r=>r.counted||r.done||r.t);
@@ -636,7 +688,7 @@ case'clrp':S.picked=[];break;case'xb':S.extra.has(D.i)?S.extra.delete(D.i):S.ext
 case'pwk':{const q=S.picked[+D.i];q.crew=q.crew.includes(D.w)?q.crew.filter(x=>x!=D.w):[...q.crew,D.w];break}
 case'ovrow':{const act=D.i,rs=prompt('Override "'+act+'" on '+b+'. This counts the step as complete and is logged with your name.\n\nWritten reason (required):');if(!rs||!rs.trim())break;await api('override',{bed:b,act,reason:rs.trim()});(DONE[b]=DONE[b]||[]).push(act);(OVR[b]=OVR[b]||{})[act]={by:(S.user&&S.user.name)||'you',reason:rs.trim()};toast('Override logged');break}
 case'nrall':{const gi=gateInfo(b);gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).forEach(r=>{if(!S.picked.some(p=>p.act==r.a.name))S.picked.push({act:r.a.name,crew:null})});break}
-case'nrscroll':{const x=el('nxw');if(x)x.scrollIntoView({block:'center'});return}
+case'nrscroll':amOpen(b);return
 case'nrassign':{const w=(el('nxw')||{}).value,dt=d(+((el('nxd')||{}).value||0)),gi=gateInfo(b),open=gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).map(r=>r.a),sel=open.filter(a=>S.picked.some(p=>p.act==a.name)),todo=sel.length?sel:open;S.nxW=w;S.nxD=String(+((el('nxd')||{}).value||0));if(!w){toast('Choose a worker');return}if(!todo.length){toast('Nothing left to assign right now');return}let n=0;const bad=[];for(const a of todo){try{const k={i:S.tasks.length,bed:b,act:a.name,w,date:dt,st:'ASSIGNED'};const x=await api('dispatch',k);k.sid=x.sid;S.tasks.push(k);n++}catch(e){bad.push(a.id+' '+a.name+': '+(e.message||e))}}S.picked=S.picked.filter(p=>!S.tasks.some(t=>t.bed==b&&t.act==p.act&&t.st!='DONE'));const wn=(WORKERS.find(z=>z.id==w)||{}).name||w;if(bad.length){S.nxErr=n+' assigned to '+wn+'; '+bad.length+' failed: '+bad.join(' | ')+(/harvest is marked complete/i.test(bad.join())?'. The deployed Code_GH.gs is out of date: deploy the new version.':'');S.nxErrBed=b}else S.nxErr='';toast(n?('Assigned '+n+' step'+(n>1?'s':'')+' to '+wn):'Nothing was assigned');break}
 case'ovchk':S.ovSet.has(D.i)?S.ovSet.delete(D.i):S.ovSet.add(D.i);break;
 case'ovall':{const g=gateInfo(b),f=flow(b);(g?g.rows:f.rows).filter(r=>!r.done).forEach(r=>S.ovSet.add(r.a.name));break}

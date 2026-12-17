@@ -1357,6 +1357,7 @@ document.addEventListener('input',e=>{if(S.ar&&e.target.id=='ar-yr')S.ar.yr=e.ta
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&S.ar&&!S.ar.busy){S.ar=null;arView()}});
 </script><style>#sfov .card{width:min(860px,96vw);max-height:92vh;overflow:auto;align-content:start}#sfov .sfr{border:1px solid var(--ln);border-radius:8px;padding:10px;display:grid;gap:8px}#sfov .f{display:flex;flex-wrap:wrap;gap:8px;align-items:end}#sfov label{display:grid;gap:2px;font-size:12px}#sfov input,#sfov select{font:inherit;padding:4px;max-width:100%}#sfov .bl{max-height:220px;overflow:auto;font-size:12px}#sfov .bl div{padding:3px 0;border-bottom:1px solid var(--ln)}</style>
 <div class="ov" id="sfov"><div class="card" role="dialog" aria-modal="true" aria-label="Shortfall crop"></div></div>
+<div class="ov" id="sfalarm" style="z-index:21"><div class="card" role="dialog" aria-modal="true" aria-label="Propagation timing"></div></div>
 <script>
 (()=>{
 let G=null;const ov=el('sfov'),box=ov.firstElementChild;
@@ -1366,6 +1367,31 @@ const need=r=>Math.min(336,Math.max(0,(+r.waves||0)*(+r.perWave||0)));
 const add=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
 const opts=(list,v)=>list.map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('');
 const what=b=>[b.ready?'prep verified':'prep still to do',!b.ok&&'not active',b.perm&&'permanent: '+b.perm,b.pending&&'needs turnover',...b.crops.map(c=>`${c.name}: planting ${c.planted}, first harvest ${c.harvest}, bed free ${c.free}`)].filter(Boolean).join('; ');
+const alarmBox=el('sfalarm'),alarmCard=alarmBox.firstElementChild;
+/* Instant client-side check, like the ranch's Oregon-window alarm, but for propagation lead time: does this crop's
+ * propagation start date (planting date minus its lead time) already lie in the past? */
+function sfPropCheck(cropId,iso){
+  const c=G.o.crops.find(x=>x.id===cropId);
+  if(!c||!c.pre||!iso)return null;
+  const start=add(iso,-c.pre);
+  return {pass:start>=G.o.today,name:c.name,date:iso,start,pre:c.pre};
+}
+function sfAlarmDraw(){
+  const a=G.alarm;if(!a)return;
+  alarmCard.innerHTML=`<h3 style="margin:0 0 4px;">${a.pass?'Propagation on schedule':'Propagation should already be under way'} <span style="padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;${a.pass?'background:#1E6B2E;color:#fff;':'background:#B4231A;color:#fff;'}">${a.pass?'PASS':'FAIL'}</span></h3>
+<p style="margin:4px 0;"><b>${esc(a.name)}</b> planted on <b>${esc(a.date)}</b> needs ${a.pre} day${a.pre==1?'':'s'} of propagation, so it should start by <b>${esc(a.start)}</b>.</p>
+${a.pass?'':'<p style="margin:4px 0;color:#9C1C13;">That start date has already passed. You can still continue, but on the next step you will need to confirm the crop is already underway in the propagation system, or override with a note.</p>'}
+<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+${a.pass?`<button class="btn" data-sfa="ok">OK</button>`:`<button class="btn o" data-sfa="changedate">Change date</button><button class="btn" data-sfa="keep">Keep this date</button>`}
+</div>`;
+alarmBox.style.display='flex';
+}
+function sfAlarmClose(clearDate){
+  const a=G.alarm;
+  if(clearDate&&a&&G.rows[a.ri]){G.rows[a.ri].date='';G.rows[a.ri].prop=''}
+  G.alarm=null;alarmBox.style.display='none';draw();
+}
+alarmBox.addEventListener('click',e=>{const b=e.target.closest('[data-sfa]');if(!b)return;sfAlarmClose(b.dataset.sfa==='changedate')});
 function part(r,i){
 const c=G.o.crops.find(x=>x.id===r.crop),inp=(k,l,t)=>`<label>${l}<input type="${t}" data-i="${i}" data-k="${k}" value="${esc(r[k])}"${t==='number'?' min="1" style="width:80px"':''}></label>`;
 let h=`<div class="f"><label>Crop · step 1<select data-i="${i}" data-k="crop">${opts([['','Choose a crop'],...G.o.crops.map(c=>[c.id,c.name])],r.crop)}</select></label>${inp('date','Planting date (DOB) · step 1','date')}${G.rows.length>1?`<button class="btn o" data-sf="del" data-i="${i}" aria-label="Remove crop">✕</button>`:''}</div>`;
@@ -1392,11 +1418,21 @@ box.innerHTML=`<b style="font-size:16px">${G.done?'Shortfall cohorts created':'S
 if(G.busy)box.querySelectorAll('button,input,select').forEach(x=>x.disabled=true);
 box.scrollTop=top}
 box.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(!G||G.busy)return;
-if(d.k==='reason')G.reason=t.value;else{const r=G.rows[d.i];if(d.s!==undefined)r.beds[d.s]=t.value;else{r[d.k]=t.value;if(d.k!=='propNote')r.beds=[];if(d.k==='crop'||d.k==='date')r.prop=''}r.beds.length=Math.min(r.beds.length,need(r))}
-G.res=null;G.done=false;G.msg='';setTimeout(()=>G&&draw(),150)});   /* delay so a click on a button still lands */
+if(d.k==='reason')G.reason=t.value;
+else{const r=G.rows[d.i];
+if(d.s!==undefined)r.beds[d.s]=t.value;
+else{
+r[d.k]=t.value;if(d.k!=='propNote')r.beds=[];if(d.k==='crop'||d.k==='date')r.prop='';
+if((d.k==='crop'||d.k==='date')&&r.crop&&r.date){
+if(r.date<G.o.today){toast('The planting date is in the past.')}
+else{const chk=sfPropCheck(r.crop,r.date);if(chk)G.alarm=Object.assign(chk,{ri:+d.i})}
+}
+}
+r.beds.length=Math.min(r.beds.length,need(r))}
+G.res=null;G.done=false;G.msg='';setTimeout(()=>{if(G){draw();if(G.alarm)sfAlarmDraw()}},150)});   /* delay so a click on a button still lands */
 const send=()=>({reason:G.reason,items:G.rows.map(r=>({...r,beds:Array.from({length:need(r)},(_,s)=>r.beds[s]||'')}))});
 box.addEventListener('click',async e=>{const b=e.target.closest('[data-sf]');if(!b||!G||G.busy)return;const a=b.dataset.sf;
-if(a==='close'){G=null;ov.style.display='none';return}
+if(a==='close'){G=null;ov.style.display='none';alarmBox.style.display='none';return}
 if(a==='add'||a==='del'){a==='add'?G.rows.push(blank()):G.rows.splice(b.dataset.i,1);G.res=null;G.done=false;draw();return}
 const payload=send();G.busy=true;G.msg=a==='check'?'Checking…':'Creating…';draw();
 try{G.res=await api(a==='check'?'sfCheck':'sfCreate',payload);G.msg='';
@@ -1405,7 +1441,11 @@ catch(x){G.res=null;G.msg=x.message}
 G.busy=false;draw()});
 const btn=document.createElement('button');btn.textContent='Shortfall crop';btn.setAttribute('role','menuitem');el('plb').after(btn);
 btn.onclick=async()=>{if(IS_DEMO)return toast('Shortfall crop needs the connected workbook');if(!canGen())return toast('Shortfall crop is for the Manager role');
-try{const o=await api('sfOptions');G={o,reason:'',res:null,msg:''};G.rows=[blank()];ov.style.display='flex';draw()}catch(x){toast(x.message)}};
+btn.disabled=true;btn.textContent='Shortfall crop…';ov.style.display='flex';
+box.innerHTML='<b style="font-size:16px">Shortfall crop</b><div class="mu" style="margin-top:8px">Loading crops, bays and beds…</div>';
+try{const o=await api('sfOptions');G={o,reason:'',res:null,msg:''};G.rows=[blank()];draw()}
+catch(x){ov.style.display='none';toast(x.message)}
+finally{btn.disabled=false;btn.textContent='Shortfall crop'}};
 })();
 </script>
 </body></html>

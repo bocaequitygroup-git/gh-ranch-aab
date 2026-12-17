@@ -558,7 +558,7 @@ function nrHead(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b).
  +`<div class="row sp" style="margin-top:6px"><h2>Bed ${esc(b)}</h2><button class="btn o" data-a="close">&#10005;</button></div><div class="mu">${esc(bayName(b))} &middot; GREENHOUSE bed</div><div style="font-weight:700;letter-spacing:.03em;margin:2px 0 6px">${lab}</div>`
  +`<div class="tabs">${T.map(t=>`<button class="${S.tab==t[0]?'on':''}" data-t="${t[0]}" ${t[2]?'title="'+t[2]+'"':''}>${t[1]}</button>`).join('')}</div>`}
 function nrAssignBar(b){const gi=gateInfo(b),open=gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).map(r=>r.a.name),sel=S.picked.filter(p=>open.includes(p.act)).length||0,wk=S.nxW||(WORKERS[0]||{}).id,dd=S.nxD||'0';
- return (!IS_DEMO&&S.build!='2026-12-16-postharvest-gate'?'<div class="wn error" style="font-size:13px"><b>The deployed Code_GH.gs is out of date</b> (build: '+esc(S.build||'none')+'). Post-harvest steps cannot be assigned until you deploy the new version: Deploy &gt; Manage deployments &gt; edit &gt; New version.</div>':'')+(S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b>Assign result:</b> '+esc(S.nxErr)+'</div>':'')+`<div class="card"><div class="row sp"><b>Assign open steps</b><span class="mu">${sel} selected of ${open.length} open</span></div><div class="row" style="margin-top:6px"><button class="chip" data-a="nrall">Select all open</button><button class="chip" data-a="clrp">Clear selection</button><button class="btn o" data-a="nrscroll">Bulk assign...</button></div>
+ return (!IS_DEMO&&S.build!='2026-12-16-postharvest-gate-b'?'<div class="wn error" style="font-size:13px"><b>The deployed Code_GH.gs is out of date</b> (build: '+esc(S.build||'none')+'). Post-harvest steps cannot be assigned until you deploy the new version: Deploy &gt; Manage deployments &gt; edit &gt; New version.</div>':'')+(S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b>Assign result:</b> '+esc(S.nxErr)+'</div>':'')+`<div class="card"><div class="row sp"><b>Assign open steps</b><span class="mu">${sel} selected of ${open.length} open</span></div><div class="row" style="margin-top:6px"><button class="chip" data-a="nrall">Select all open</button><button class="chip" data-a="clrp">Clear selection</button><button class="btn o" data-a="nrscroll">Bulk assign...</button></div>
  <div class="row" style="margin-top:8px"><select id="nxw">${WORKERS.map(w=>`<option value="${esc(w.id)}" ${w.id==wk?'selected':''}>${esc(w.name)} (${S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length} open)</option>`).join('')}</select><select id="nxd"><option value="0" ${dd=='0'?'selected':''}>Today</option><option value="1" ${dd=='1'?'selected':''}>Tomorrow</option></select><button class="btn" data-a="nrassign" ${open.length?'':'disabled'}>Assign ${sel?sel+' selected':'open'} step${(sel||open.length)>1?'s':''}</button></div></div>`}
 function nrSteps(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],tg=(x,col)=>`<span class="tag" style="background:${col};color:#fff">${x}</span>`;
  const rows=g.rows.filter(r=>r.counted||r.done||r.t);
@@ -1356,7 +1356,6 @@ document.addEventListener('change',e=>{if(S.ar&&e.target.id=='ar-copy'){S.ar.cop
 document.addEventListener('input',e=>{if(S.ar&&e.target.id=='ar-yr')S.ar.yr=e.target.value});
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&S.ar&&!S.ar.busy){S.ar=null;arView()}});
 </script><style>#sfov .card{width:min(860px,96vw);max-height:92vh;overflow:auto;align-content:start}#sfov .sfr{border:1px solid var(--ln);border-radius:8px;padding:10px;display:grid;gap:8px}#sfov .f{display:flex;flex-wrap:wrap;gap:8px;align-items:end}#sfov label{display:grid;gap:2px;font-size:12px}#sfov input,#sfov select{font:inherit;padding:4px;max-width:100%}#sfov .bl{max-height:220px;overflow:auto;font-size:12px}#sfov .bl div{padding:3px 0;border-bottom:1px solid var(--ln)}</style>
-<style>.pflow{border:1px solid #B8C9BE;border-radius:8px;padding:8px 10px;background:#F4F9F5;font-size:14px;display:grid;gap:4px}.pflow ol{margin:4px 0 0 18px;padding:0;display:grid;gap:4px}</style>
 <div class="ov" id="sfov"><div class="card" role="dialog" aria-modal="true" aria-label="Shortfall crop"></div></div>
 <div class="ov" id="sfalarm" style="z-index:21"><div class="card" role="dialog" aria-modal="true" aria-label="Propagation timing"></div></div>
 <script>
@@ -1393,16 +1392,6 @@ function sfAlarmClose(clearDate){
   G.alarm=null;alarmBox.style.display='none';draw();
 }
 alarmBox.addEventListener('click',e=>{const b=e.target.closest('[data-sfa]');if(!b)return;sfAlarmClose(b.dataset.sfa==='changedate')});
-function propFlow(r,c){
-  const sow=add(r.date,-c.pre), st=r.prop;
-  const steps=[
-    ['Start by '+sow,'Begin in the propagation system: germination, nursery and hardening together take '+c.pre+' days.'],
-    ['Propagate until '+r.date,'Track the crop in the propagation system until it is ready to plant. Record progress there.'],
-    ['Plant on '+r.date,'Move it into '+c.bay+' onto the bed you pick below. A manager verifies the bed before planting.'],
-    ['Harvest '+add(r.date,c.hmin)+' to '+add(r.date,c.hmax),'First-harvest window. A manager verifies maturity before harvest.']];
-  const status=st==='scheduled'?'Status: scheduled. Confirm it is started by '+sow+'.':st==='underway'?'Status: already under way. Keep the propagation system up to date.':st==='override'?'Status: overridden. Your note is saved on the cohort.':'Choose a propagation status above.';
-  return `<div class="pflow"><b>Propagation flow</b><ol>${steps.map(x=>`<li><b>${esc(x[0])}</b><div class="mu">${esc(x[1])}</div></li>`).join('')}</ol><div class="mu">${status}</div>${PROPAGATION_URL?`<a href="${esc(PROPAGATION_URL)}" target="_blank" rel="noopener">Open propagation system</a>`:''}</div>`;
-}
 function part(r,i){
 const c=G.o.crops.find(x=>x.id===r.crop),inp=(k,l,t)=>`<label>${l}<input type="${t}" data-i="${i}" data-k="${k}" value="${esc(r[k])}"${t==='number'?' min="1" style="width:80px"':''}></label>`;
 let h=`<div class="f"><label>Crop · step 1<select data-i="${i}" data-k="crop">${opts([['','Choose a crop'],...G.o.crops.map(c=>[c.id,c.name])],r.crop)}</select></label>${inp('date','Planting date (DOB) · step 1','date')}${G.rows.length>1?`<button class="btn o" data-sf="del" data-i="${i}" aria-label="Remove crop">✕</button>`:''}</div>`;
@@ -1411,7 +1400,7 @@ const stop=m=>h+`<div role="alert"><b>${esc(m)}</b></div>`;
 if(c.pre===null||!c.hmin||!c.bay)return stop('This crop is missing propagation days, harvest days or designated beds in the workbook.');
 h+=`<div>${c.pre>0?`Propagation ${add(r.date,-c.pre)} to ${r.date} (${c.pre} days). `:'Direct sown, so no propagation is needed. '}Planting ${r.date}. Harvest ready ${add(r.date,c.hmin)} to ${add(r.date,c.hmax)}.</div>`;
 if(c.pre>0){h+=`<div class="f"><label>Propagation · step 2<select data-i="${i}" data-k="prop">${opts([['','Choose'],['scheduled','Schedule it in the propagation system'],['underway','Ready or in progress'],['override','Override (note required)']],r.prop)}</select></label>${r.prop==='override'?inp('propNote','Why override?','text'):''}</div>`;
-h+=propFlow(r,c)}
+if(r.prop==='scheduled')h+=`<div>Open the propagation system to start and track this crop by ${add(r.date,-c.pre)}. ${PROPAGATION_URL?`<a href="${esc(PROPAGATION_URL)}" target="_blank" rel="noopener">Open propagation system</a>`:''}</div>`}
 h+=`<div>Designated bay: <b>${esc(c.bay)}</b>. Each pick takes the whole bed.</div><div class="f">${inp('waves','Waves · step 3','number')}${inp('perWave','Beds/wave · step 3','number')}${r.waves>1?inp('gap','Days between waves','number'):''}</div>`;
 const beds=G.o.beds.filter(b=>b.block===c.bay),taken=G.rows.slice(0,i).flatMap(x=>x.beds);
 h+=`<div class="bl">${beds.map(b=>`<div><b>${esc(b.id)}</b>: ${esc(what(b))}</div>`).join('')}</div>`;
@@ -1436,7 +1425,7 @@ else{
 r[d.k]=t.value;if(d.k!=='propNote')r.beds=[];if(d.k==='crop'||d.k==='date')r.prop='';
 if((d.k==='crop'||d.k==='date')&&r.crop&&r.date){
 if(r.date<G.o.today){toast('The planting date is in the past.')}
-else{const chk=sfPropCheck(r.crop,r.date);if(chk)G.alarm=chk.pass?null:Object.assign(chk,{ri:+d.i})}
+else{const chk=sfPropCheck(r.crop,r.date);if(chk)G.alarm=Object.assign(chk,{ri:+d.i})}
 }
 }
 r.beds.length=Math.min(r.beds.length,need(r))}
@@ -1452,13 +1441,11 @@ catch(x){G.res=null;G.msg=x.message}
 G.busy=false;draw()});
 const btn=document.createElement('button');btn.textContent='Shortfall crop';btn.setAttribute('role','menuitem');el('plb').after(btn);
 btn.onclick=async()=>{if(IS_DEMO)return toast('Shortfall crop needs the connected workbook');if(!canGen())return toast('Shortfall crop is for the Manager role');
-btn.disabled=true;btn.textContent='Opening…';ov.style.display='flex';
-box.innerHTML='<div class="row" style="align-items:center;gap:10px"><span class="spin"></span><b style="font-size:16px">Shortfall crop</b></div><div class="mu" role="status" id="sfopen">Opening. Loading crops, bays and beds from the workbook…</div>';
-toast('Opening shortfall crop…');
-const slow=setTimeout(()=>{const x=document.getElementById('sfopen');if(x)x.textContent='Still loading. The workbook can take a few seconds. Keep this open.'},6000);
+btn.disabled=true;btn.textContent='Shortfall crop…';ov.style.display='flex';
+box.innerHTML='<b style="font-size:16px">Shortfall crop</b><div class="mu" style="margin-top:8px">Loading crops, bays and beds…</div>';
 try{const o=await api('sfOptions');G={o,reason:'',res:null,msg:''};G.rows=[blank()];draw()}
 catch(x){ov.style.display='none';toast(x.message)}
-finally{clearTimeout(slow);btn.disabled=false;btn.textContent='Shortfall crop'}};
+finally{btn.disabled=false;btn.textContent='Shortfall crop'}};
 })();
 </script>
 </body></html>

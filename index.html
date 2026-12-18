@@ -608,13 +608,13 @@ const seg=`<div class="aw-seg"><button data-a="awv" data-i="activity" class="${v
    finished-but-unverified portion whenever it was dispatched a calendar day earlier than a co-worker's still-open
    task on the same activity (e.g. Jon finished Dec 17 while Lisa's still-open task was dispatched Dec 18) — the work
    is still outstanding and still needs a manager's verification either way, so it should never be hidden here. */
-const nrm=s=>String(s==null?'':s).toLowerCase().replace(/^\s*act[^:]*:\s*/,'').replace(/\s+/g,' ').trim();const RVb=(window.REVIEW||[]).filter(r=>r.bed==b);const finished=(a,L)=>{const gs=((GATES[b]||{}).steps)||[],gr=gs.find(x=>nrm(x.act)==nrm(a));return gr&&Array.isArray(gr.portions)?gr.portions.filter(p=>!p.verified&&p.logId).map(p=>({id:p.logId,worker:p.worker,end:p.end,verBy:''})):[]};
+const nrm=s=>String(s==null?'':s).toLowerCase().replace(/^\s*act[^:]*:\s*/,'').replace(/\s+/g,' ').trim();const RVb=(window.REVIEW||[]).filter(r=>r.bed==b);const finished=(a,L)=>{const gs=((GATES[b]||{}).steps)||[],gr=gs.find(x=>nrm(x.act)==nrm(a));return gr&&Array.isArray(gr.portions)?gr.portions.filter(p=>p.logId).map(p=>({id:p.logId,worker:p.worker,end:p.end,verBy:p.verified?(p.by||'verified'):''})):[]};
 let body;
 if(!T.length)body='<p class="mu">No task is assigned or running on this bed.</p>';
 else if(view=='activity'){const g={};T.forEach(t=>(g[t.act]=g[t.act]||[]).push(t));
   body=Object.keys(g).map(a=>{const L=g[a],live=L.some(isLive),fn=finished(a,L),n=fn.length;
     return `<div class="dc-act"><div class="h"><span>${esc(actLabelId(a))}</span><span class="aw-chip ${live||n?'ok':'warn'}">${live||n?'In progress':'Assigned'}${n?' &middot; '+n+' of '+(n+L.length)+' finished':''}</span></div>`
-    +fn.map(r=>`<div class="dc-w"><span>&#10003; ${esc(r.worker)} <span class="mu">&middot; finished ${esc(fmT(r.end))}</span></span><span><span class="aw-chip warn">Finished, awaiting check</span> <button class="dc-mini" data-a="pone" data-i="${esc(r.id)}">Verify</button></span></div>`).join('')
+    +fn.map(r=>`<div class="dc-w"><span>&#10003; ${esc(r.worker)} <span class="mu">&middot; finished ${esc(fmT(r.end))}</span></span><span>${r.verBy?'<span class="aw-chip ok">Verified</span>':'<span class="aw-chip warn">Finished, awaiting check</span> <button class="dc-mini" data-a="pone" data-i="${esc(r.id)}">Verify</button>'}</span></div>`).join('')
     +L.map(t=>`<div class="dc-w"><span>&#10003; ${esc(nmW(t.w))} <span class="mu">&middot; ${esc(t.date||'')}${t.start?' &middot; started '+fmT(t.start):''}</span></span><span>${chip(t)}<button class="dc-mini" data-a="rt" data-i="${t.i}">Reassign</button><button class="dc-mini" data-a="dn" data-i="${t.i}">Close &amp; new</button></span></div>`).join('')+'</div>'}).join('')}
 else{const ids=[...new Set(T.map(t=>String(t.w)))];
   body=ids.map(id=>{const all=S.tasks.filter(t=>String(t.w)==id&&t.st!='DONE');

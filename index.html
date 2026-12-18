@@ -608,7 +608,7 @@ const seg=`<div class="aw-seg"><button data-a="awv" data-i="activity" class="${v
    finished-but-unverified portion whenever it was dispatched a calendar day earlier than a co-worker's still-open
    task on the same activity (e.g. Jon finished Dec 17 while Lisa's still-open task was dispatched Dec 18) — the work
    is still outstanding and still needs a manager's verification either way, so it should never be hidden here. */
-const finished=(a,L)=>(window.REVIEW||[]).filter(r=>r.bed==b&&r.act==a&&!r.verBy).sort((x,y)=>(x.end||0)-(y.end||0));
+const nrm=s=>String(s==null?'':s).toLowerCase().replace(/^\s*act[^:]*:\s*/,'').replace(/\s+/g,' ').trim();const RVb=(window.REVIEW||[]).filter(r=>r.bed==b);const finished=(a,L)=>RVb.filter(r=>nrm(r.act)==nrm(a)&&!r.verBy).sort((x,y)=>(x.end||0)-(y.end||0));
 let body;
 if(!T.length)body='<p class="mu">No task is assigned or running on this bed.</p>';
 else if(view=='activity'){const g={};T.forEach(t=>(g[t.act]=g[t.act]||[]).push(t));
@@ -621,7 +621,7 @@ else{const ids=[...new Set(T.map(t=>String(t.w)))];
     return `<div class="aw-act"><div class="aw-h"><span>${esc(nmW(id))}</span><span class="mu">${all.length} open task${all.length==1?'':'s'}</span></div>${all.map(t=>`<div class="aw-w"><span>${t.bed==b?'<b>':''}${esc(t.bed)} ${esc(actLabelId(t.act))}${t.bed==b?'</b>':''}</span>${chip(t)}</div>`).join('')}</div>`}).join('')}
 const chipOf=x=>{const r=(window.REVIEW||[]).find(z=>z.bed==b&&z.act==x.act&&z.end&&x.at&&Math.abs(z.end-x.at)<3e5);return r&&r.verBy?'<span class="aw-chip ok">Verified</span>':T.some(t=>t.act==x.act)?'<span class="aw-chip warn">Portion complete</span>':'<span class="aw-chip info">Complete</span>'};
 const rec=RECENT.filter(x=>x.bed==b).slice(0,3).map(x=>`<div class="row sp" style="padding:2px 0"><span>${esc(actLabelId(x.act))} &middot; ${esc(x.w)}</span><span>${chipOf(x)} <span class="mu">${fmT(x.at)}</span></span></div>`).join('');
-return `<div class="card aw-box"><b>Active dispatches on ${esc(b)}</b>${T.length?seg:''}${body}${rec?`<div class="mu" style="margin:8px 0 2px;font-weight:700">Recently completed</div>${rec}`:''}</div>`}
+return `<div class="card aw-box"><b>Active dispatches on ${esc(b)}</b>${T.length?seg:''}<div class="mu" style="font-size:11px;margin-bottom:6px">Review rows received for ${esc(b)}: ${RVb.length} (unverified ${RVb.filter(r=>!r.verBy).length})</div>${body}${rec?`<div class="mu" style="margin:8px 0 2px;font-weight:700">Recently completed</div>${rec}`:''}</div>`}
 function nrDispatches(b){return activeWork(b)}
 function nrOverview(b){const c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b),cc=c?c.id:pr?pr.id:'',win=c?c.win:(pr&&pr.win)||'';
  return (cc?'<div class="mu">Plan: '+esc(cc)+' | Window: '+(win?esc(win):dBlank)+'</div>':'')+nrPlanVs(b)+nrIrr(b)

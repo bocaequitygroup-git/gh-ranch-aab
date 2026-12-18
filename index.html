@@ -1661,7 +1661,7 @@ function bodyCell(r){
   return fin+(bits.length?`<div class="rb-sub" title="${esc(bits.join(' \u00b7 '))}">${esc(bits.join(' \u00b7 '))}</div>`:'')}
 function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';return esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')}
 function actCell(r){
-  if(r.tab==='required'){return r.state==='verified'?`Verified${r.by?' by '+esc(r.by):''}`:r.can?'<span class="rb-sub">Tick the box, then Verify selected</span>':''}
+  if(r.tab==='required'){return r.state==='verified'?`Verified${r.by?' by '+esc(r.by):''}`:r.can?`<button class="rb-review" data-mr="reqver" data-k="${esc(r.key)}">${ico('check')}<span>Verify</span></button>`:''}
   if(r.group&&!r.pending)return'<span class="rb-sub">Verified so far. Waiting for the other workers to finish.</span>';
   if(r.pending)return`<button class="rb-review ${MR.focus===r.key?'on':''}" data-mr="focus" data-k="${esc(r.key)}" aria-pressed="${MR.focus===r.key}">${ico('check')}<span>Review</span></button>`;
   const x=r.item||{};
@@ -1765,7 +1765,7 @@ function selectedIds(all){const T=tabRows();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mrev]');if(!b)return;
   if(IS_DEMO)return toast('Manager review needs the connected workbook');
   if(!canGen())return toast('Manager review is for the Manager role');
-  MR.msg='';resetView();mrov.style.display='flex';draw()});
+  MR.msg='';resetView();{const T0=tabRows();MR.tab=T0.required.some(r=>r.can)?'required':T0.multi.some(r=>r.pending)?'multi':T0.single.some(r=>r.pending)?'single':'multi'}mrov.style.display='flex';draw()});
 mrbox.addEventListener('click',async e=>{const t=e.target.closest('[data-mr]');if(!t||MR.busy)return;const a=t.dataset.mr,k=t.dataset.k;
   if(['q','fw','df','dt'].indexOf(a)>=0)return;
   if(a==='close'){mrov.style.display='none';return}
@@ -1784,6 +1784,8 @@ mrbox.addEventListener('click',async e=>{const t=e.target.closest('[data-mr]');i
   if(a==='clear'){MR.sel.clear();draw();return}
   if(a==='pcgo'){const r=findRow(k);if(!r)return;const sel=MR.pc[k]||{},ids=awaiting(r).filter(p=>sel[p.id]).map(p=>p.id);if(!ids.length)return;
     await run(async()=>{await api('verifyWork',{ids});delete MR.pc[k];return'Verified '+ids.length+' portion'+(ids.length>1?'s':'')+'.'},'Verifying '+ids.length+'\u2026');return}
+  if(a==='reqver'){const r=tabRows().required.find(x=>x.key===k);if(!r||!r.pendIds||!r.pendIds.length)return;
+    await run(async()=>{await api('verifyWork',{ids:r.pendIds});return'Verified.'},'Verifying\u2026');return}
   if(a==='pone'){const id=t.dataset.i;if(!id)return;
     await run(async()=>{await api('verifyWork',{ids:[id]});if(MR.pc[k])delete MR.pc[k][id];return'Portion verified.'},'Verifying\u2026');return}
   if(a==='verone'){const r=findRow(k);if(!r||!r.item)return;

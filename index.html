@@ -602,9 +602,13 @@ const T=tasksOf(b),view=S.awv||'activity',nmW=id=>{const w=WORKERS.find(x=>Strin
 const isLive=t=>['ACTIVE','PAUSED','IN_PROGRESS'].includes(String(t.st).toUpperCase())||!!t.pr;
 const chip=t=>{if(!isLive(t))return'<span class="aw-chip info">Assigned</span>';const p=!!t.pr||String(t.st).toUpperCase()=='PAUSED';return `<span class="aw-chip ${p?'warn':'ok'}">${p?'Paused'+(t.pr?' &middot; '+esc(t.pr):''):'Active'}${t.mins!==''&&t.mins!=null?' &middot; '+t.mins+' min':''}</span>`};
 const seg=`<div class="aw-seg"><button data-a="awv" data-i="activity" class="${view=='activity'?'on':''}">By activity</button><button data-a="awv" data-i="worker" class="${view=='worker'?'on':''}">By worker</button></div>`;
-/* workers who already finished their part of a shared activity that is still open on this bed (unverified ledger rows since it was dispatched) */
-const finished=(a,L)=>{const since=Math.min(...L.map(t=>new Date(t.date+'T00:00:00').getTime()).filter(x=>!isNaN(x)));
-  return (window.REVIEW||[]).filter(r=>r.bed==b&&r.act==a&&(!isFinite(since)||!r.end||r.end>=since-6e4)).sort((x,y)=>(x.end||0)-(y.end||0))};
+/* workers who already finished their part of a shared activity that is still open on this bed: every unverified
+   ledger row for this bed+activity, same rule the Required-steps panel already uses (see shared() above). This used
+   to also require the finish time to fall on/after the earliest still-open task's dispatch day, which hid a
+   finished-but-unverified portion whenever it was dispatched a calendar day earlier than a co-worker's still-open
+   task on the same activity (e.g. Jon finished Dec 17 while Lisa's still-open task was dispatched Dec 18) — the work
+   is still outstanding and still needs a manager's verification either way, so it should never be hidden here. */
+const finished=(a,L)=>(window.REVIEW||[]).filter(r=>r.bed==b&&r.act==a&&!r.verBy).sort((x,y)=>(x.end||0)-(y.end||0));
 let body;
 if(!T.length)body='<p class="mu">No task is assigned or running on this bed.</p>';
 else if(view=='activity'){const g={};T.forEach(t=>(g[t.act]=g[t.act]||[]).push(t));

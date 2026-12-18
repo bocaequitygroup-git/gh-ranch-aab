@@ -585,6 +585,8 @@ const nrNext=b=>{const n=nextStep(b);if(!n.head)return '';const g=gateInfo(b),ex
  const head=g.left?'Required activities incomplete':n.head,text=g.left?'':'<div class="mu" style="font-size:13px">'+n.text+'</div>';
  const act=(n.date?`<input type="date" id="pd" value="${d(0)}" max="${d(0)}"> `:'')+(g.left?`<button class="btn" data-a="nrscroll">Assign Open Steps</button>`:n.btn?go(n.btn,n.arg,n.lbl,n.sec?'o':''):n.tab?`<button class="btn" data-t="${n.tab}">${esc(n.lbl)}</button>`:'')+(!g.left&&n.altBtn?' '+go(n.altBtn,n.altArg,n.altLbl,'o'):'');
  return `<div class="nx" style="border-color:${n.col}"><div class="k">What to do next</div><h3 style="color:${n.col}">${esc(head)}</h3>${text}${act?'<div class="row" style="margin-top:8px">'+act+'</div>':''}${er}${ex?'<div class="wn error">'+ex+' open exception'+(ex>1?'s':'')+' on this bed. See the Exceptions tab.</div>':''}</div>`};
+/* "ACT_029: Cultivation" from the bare activity name the server sends */
+function actLabelId(a){const x=(typeof ACTS!=='undefined'?ACTS:[]).find(y=>y.name==a);return x&&x.id&&String(a).indexOf(String(x.id))!==0?x.id+': '+a:String(a==null?'':a)}
 function activeWork(b){
 const T=tasksOf(b),view=S.awv||'activity',nmW=id=>{const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
 const isLive=t=>['ACTIVE','PAUSED','IN_PROGRESS'].includes(String(t.st).toUpperCase())||!!t.pr;
@@ -597,14 +599,14 @@ let body;
 if(!T.length)body='<p class="mu">No task is assigned or running on this bed.</p>';
 else if(view=='activity'){const g={};T.forEach(t=>(g[t.act]=g[t.act]||[]).push(t));
   body=Object.keys(g).map(a=>{const L=g[a],live=L.some(isLive),fn=finished(a,L),n=fn.length;
-    return `<div class="aw-act"><div class="aw-h"><span>${esc(a)}</span><span class="aw-chip ${live?'ok':'warn'}">${live?'In progress':'Assigned'}${n?' &middot; '+n+' of '+(n+L.length)+' finished':''}</span></div>`
+    return `<div class="aw-act"><div class="aw-h"><span>${esc(actLabelId(a))}</span><span class="aw-chip ${live?'ok':'warn'}">${live?'In progress':'Assigned'}${n?' &middot; '+n+' of '+(n+L.length)+' finished':''}</span></div>`
     +fn.map(r=>`<div class="aw-w"><span>&#10003; ${esc(r.worker)} <span class="mu">&middot; finished ${esc(fmT(r.end))}</span></span><span class="aw-chip ${r.pcBy?'ok':'warn'}">${r.pcBy?'Completed and checked':'Finished, awaiting check'}</span></span></div>`).join('')
     +L.map(t=>`<div class="aw-w"><span>&#10003; ${esc(nmW(t.w))} <span class="mu">&middot; ${esc(t.date||'')}${t.start?' &middot; started '+fmT(t.start):''}</span></span><span class="row">${chip(t)}<button class="aw-mini" data-a="rt" data-i="${t.i}">Reassign</button><button class="aw-mini" data-a="dn" data-i="${t.i}">Close</button></span></div>`).join('')+'</div>'}).join('')}
 else{const ids=[...new Set(T.map(t=>String(t.w)))];
   body=ids.map(id=>{const all=S.tasks.filter(t=>String(t.w)==id&&t.st!='DONE');
-    return `<div class="aw-act"><div class="aw-h"><span>${esc(nmW(id))}</span><span class="mu">${all.length} open task${all.length==1?'':'s'}</span></div>${all.map(t=>`<div class="aw-w"><span>${t.bed==b?'<b>':''}${esc(t.bed)} ${esc(t.act)}${t.bed==b?'</b>':''}</span>${chip(t)}</div>`).join('')}</div>`}).join('')}
+    return `<div class="aw-act"><div class="aw-h"><span>${esc(nmW(id))}</span><span class="mu">${all.length} open task${all.length==1?'':'s'}</span></div>${all.map(t=>`<div class="aw-w"><span>${t.bed==b?'<b>':''}${esc(t.bed)} ${esc(actLabelId(t.act))}${t.bed==b?'</b>':''}</span>${chip(t)}</div>`).join('')}</div>`}).join('')}
 const chipOf=x=>{const r=(window.REVIEW||[]).find(z=>z.bed==b&&z.act==x.act&&z.end&&x.at&&Math.abs(z.end-x.at)<3e5);return r&&r.verBy?'<span class="aw-chip ok">Verified</span>':r&&r.pcBy?'<span class="aw-chip ok">Checked</span>':'<span class="aw-chip info">Completed</span>'};
-const rec=RECENT.filter(x=>x.bed==b).slice(0,3).map(x=>`<div class="row sp" style="padding:2px 0"><span>${esc(x.act)} &middot; ${esc(x.w)}</span><span>${chipOf(x)} <span class="mu">${fmT(x.at)}</span></span></div>`).join('');
+const rec=RECENT.filter(x=>x.bed==b).slice(0,3).map(x=>`<div class="row sp" style="padding:2px 0"><span>${esc(actLabelId(x.act))} &middot; ${esc(x.w)}</span><span>${chipOf(x)} <span class="mu">${fmT(x.at)}</span></span></div>`).join('');
 return `<div class="card aw-box"><b>Active dispatches on ${esc(b)}</b>${T.length?seg:''}${body}${rec?`<div class="mu" style="margin:8px 0 2px;font-weight:700">Recently completed</div>${rec}`:''}</div>`}
 function nrDispatches(b){return activeWork(b)}
 function nrOverview(b){const c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b),cc=c?c.id:pr?pr.id:'',win=c?c.win:(pr&&pr.win)||'';
@@ -1647,7 +1649,7 @@ function trRow(r,prev){
   const sel=pick?`<input type="checkbox" data-mr="sel" data-k="${esc(sid)}" ${MR.sel.has(sid)?'checked':''} aria-label="Select for verification">`:'';
   let detail='';
   if(r.group&&MR.open[r.key])detail=`<tr class="det" style="--rbc:${c}"><td colspan="5">${r.ports.map(p=>`<div class="row sp" style="padding:3px 0"><span><b>${esc(p.name)}</b> <span class="mu">${p.min?esc(p.min)+' min \u00b7 ':''}finished ${esc(when(p.end))}</span></span><span class="rb-chip ${p.checked?'':'warn'}">${p.checked?(p.verified?'Verified':'Checked')+(p.by?' by '+esc(p.by):''):'Needs your check'}</span></div>`).join('')}</td></tr>`;
-  return`<tr class="h ${cls}" style="--rbc:${c}"><td class="stc" rowspan="2">${statusChip(r)}</td><td colspan="4"><div class="rb-actrow">${sel}<span class="rb-dot"></span><b>${actHtml(r.act)}</b>${r.bed?`<span class="rb-bed">${esc(r.bed)}</span>`:''}${durBadge(r.group?{min:r.item.min}:r.item)}</div></td></tr>
+  return`<tr class="h ${cls}" style="--rbc:${c}"><td class="stc" rowspan="2">${statusChip(r)}</td><td colspan="4"><div class="rb-actrow">${sel}<span class="rb-dot"></span><b>${actHtml(actLabelId(r.act))}</b>${r.bed?`<span class="rb-bed">${esc(r.bed)}</span>`:''}${durBadge(r.group?{min:r.item.min}:r.item)}</div></td></tr>
   <tr class="b ${cls}" style="--rbc:${c}"><td class="w">${bodyCell(r)}</td>${locCell(r,prev)}<td class="w">${workerCell(r)}</td><td class="w">${actCell(r)}</td></tr>${detail}`}
 function th(k,l){return`<th data-mr="sort" data-k="${k}" title="Sort">${l}${MR.sortK===k?(MR.sortDir>0?' \u25B2':' \u25BC'):''}</th>`}
 
@@ -1655,7 +1657,7 @@ function th(k,l){return`<th data-mr="sort" data-k="${k}" title="Sort">${l}${MR.s
 function awaiting(r){return r.ports.filter(p=>!p.checked)}
 function side(rows){const r=MR.focus&&rows.find(z=>z.key===MR.focus);if(!r||!r.pending||r.tab==='required')return'';
   const x=r.item||{},F=(i,l,v)=>`<div class="rbs-f"><span class="rbs-l">${ico(i)}${l}</span><b>${v||'\u2014'}</b></div>`;
-  const wk=r.workers.length>2?r.workers.length+' workers':r.workers.join(', '),lbl=String(r.act).replace(/:\s*/,' \u2013 ');
+  const wk=r.workers.length>2?r.workers.length+' workers':r.workers.join(', '),lbl=actLabelId(r.act).replace(/:\s*/,' \u2013 ');
   const cb=on=>`<span class="rbs-cb ${on?'on':''}">${on?ico('check'):''}</span>`;
   let badge,req,note,go;
   if(r.group){const aw=awaiting(r),sel=MR.pc[r.key]||{},nSel=aw.filter(p=>sel[p.id]).length,allOn=aw.length>0&&nSel===aw.length,ready=r.state==='ready';

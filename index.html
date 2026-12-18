@@ -121,7 +121,7 @@ nav .dd:not(:has(.ddm button:not([style*="display: none"]))){display:none}
 .aw-mini{border:0;background:none;color:var(--ac);font-size:11.5px;font-weight:700;cursor:pointer;padding:2px 4px}
 </style></head><body>
 <nav><h1>Activity Assignment Board - Ngapori Ranch Greenhouse</h1><span class="pill" id="net"></span>
-<div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Planning &#9662;</button><div class="ddm" role="menu"><button data-a="plan" id="plb" role="menuitem">Season planning</button><button data-a="pcal" id="pcb" role="menuitem">Production calendars</button><button data-a="cprof" id="cpb" role="menuitem">Crop profile</button><button data-a="opl" id="opb" role="menuitem">Operation planner</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">People &#9662;</button><div class="ddm" role="menu"><button data-a="tmopen" id="tmb" role="menuitem">Team</button><button data-a="lhopen" id="lhb" role="menuitem">Labor hours</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Records &#9662;</button><div class="ddm" role="menu"><button data-a="archopen" id="arb" role="menuitem">Archive</button><button data-wl="open" id="wlb" role="menuitem" style="display:none">&#128167; Log water</button></div></div><button data-mrev="1">Manager review</button><button data-a="onemany">One worker to many beds</button><button data-a="refresh">Refresh</button><button data-a="theme">Theme</button><button data-a="login" id="lg">Log out</button></nav>
+<div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Planning &#9662;</button><div class="ddm" role="menu"><button data-a="plan" id="plb" role="menuitem">Season planning</button><button data-a="pcal" id="pcb" role="menuitem">Production calendars</button><button data-a="cprof" id="cpb" role="menuitem">Crop profile</button><button data-a="opl" id="opb" role="menuitem">Operation planner</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">People &#9662;</button><div class="ddm" role="menu"><button data-a="tmopen" id="tmb" role="menuitem">Team</button><button data-a="lhopen" id="lhb" role="menuitem">Labor hours</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Records &#9662;</button><div class="ddm" role="menu"><button data-a="archopen" id="arb" role="menuitem">Archive</button><button data-wl="open" id="wlb" role="menuitem" style="display:none">&#128167; Log water</button></div></div><button data-mrev="1">Manager review</button><button data-a="refresh">Refresh</button><button data-a="theme">Theme</button><button data-a="login" id="lg">Log out</button></nav>
 <script>
 /* nav dropdowns: one open at a time; closes on item click, outside click or Escape */
 (function(){const dds=[...document.querySelectorAll('nav .dd')];
@@ -184,7 +184,7 @@ const el=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,m=>(
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
 function drawTop(){el('net').innerHTML=S.net=='demo'?'Demo mode (no web app URL)':S.net=='wait'?'Connecting...':S.net=='online'?`<span class="dot" style="background:#66bb6a"></span>Connected${S.upd?' - updated '+S.upd:''}`:`<span class="dot" style="background:#ef5350"></span>Not connected${S.err?': '+esc(S.err):''}`;
 el('plb').style.display=canGen()?'':'none';el('opb').style.display=canGen()?'':'none';el('arb').style.display=canGen()&&!IS_DEMO?'':'none';['tmb','lhb'].forEach(x=>{const b=el(x);if(b)b.style.display=S.user&&!IS_DEMO?'':'none'});{const w=el('wlb');if(w)w.style.display=canWater()?'':'none'}el('lg').textContent=S.user?'Log out'+(S.user.name?' ('+S.user.name+')':''):'Log in';el('ov').style.display=S.needLogin?'flex':'none';
-el('tb').innerHTML=['ALL','OCCUPIED','PROPOSED','AVAILABLE','UNVERIFIED','POST_HARVEST','EXCEPTION'].map(f=>`<button class="chip ${S.filt==f?'on':''}" data-f="${f}">${f.replace('_',' ').toLowerCase()}</button>`).join('')+`<button class="btn" data-a="queue">Assignment queue (${P.length})</button>`;
+el('tb').innerHTML=['ALL','OCCUPIED','PROPOSED','AVAILABLE','UNVERIFIED','POST_HARVEST','EXCEPTION'].map(f=>`<button class="chip ${S.filt==f?'on':''}" data-f="${f}">${f.replace('_',' ').toLowerCase()}</button>`).join('')+`<button class="btn" data-a="queue">Assignment queue (${P.length})</button><button class="btn" data-a="onemany" style="background:#d9791f">&#128100; One worker to many beds</button>`;
 el('vw').innerHTML=['stage','queue'].map(v=>`<button class="chip ${S.view==v?'on':''}" data-v="${v}">${v=='stage'?'Current stage':'Queue priority'}</button>`).join('');
 const L=S.view=='stage'?Object.entries(STAGE):Object.entries(QCOL);el('lg2').innerHTML=L.map(([k,v])=>`<span><i style="background:${v}"></i>${k.replace('_',' ').toLowerCase()}</span>`).join('')+'<span><i style="background:#E4EDE6;border:1px solid #9bb0a2"></i>available</span><span><i style="background:#C77700;border-radius:50%"></i>required steps open</span>'}
 function drawMap(){let y=14,h='';BAYS.forEach(b=>{h+=`<text x="12" y="${y+8}" font-size="13" font-weight="600" fill="var(--tx)">${b[1]}</text>`;y+=16;
@@ -714,7 +714,7 @@ else try{if(WR.has(D.a)){if(S.busy)return;S.busy=true;if(t.tagName=='BUTTON'){t.
 case'vsel':{S.vsel=S.vsel||new Set();const k=String(D.i);S.vsel.has(k)?S.vsel.delete(k):S.vsel.add(k);break}
 case'vall':{S.vsel=new Set(verifiableIds(b));break}
 case'vapply':case'vapplyall':{const ok=verifiableIds(b),ids=D.a=='vapplyall'?ok:[...(S.vsel||[])].filter(x=>ok.includes(x));if(!ids.length){toast('Nothing to verify');break}await api('verifyWork',{ids});S.vsel=new Set();toast('Verified '+ids.length+' step'+(ids.length>1?'s':''));await load();break}
-case'onemany':{S.oneWM=true;if(!b){toast('Tap a bed on the board. It opens in one-worker mode.');break}S.tab='Activity';S.multi=true;S.picked=[];S.crew=new Set([...S.crew].slice(0,1));break}case'queue':S.queue=true;break;case'theme':document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark';break;
+case'onemany':omOpen();break;case'queue':S.queue=true;break;case'theme':document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark';break;
 case'login':if(IS_DEMO){S.user=!S.user;toast(S.user?'Logged in':'Logged out')}else{if(S.tok)api('logout').catch(()=>{});S.tok=null;S.user=null;S.needLogin=true;try{sessionStorage.removeItem('gh')}catch(x){}}break;
 case'dologin':{const r=await api('login',{user:el('lu').value,pin:el('lp').value,app:'ranch_aab',device:navigator.userAgent});S.tok=r.token;S.user=r.user;S.needLogin=false;el('lp').value='';try{sessionStorage.setItem('gh',JSON.stringify({tok:r.token,user:r.user}))}catch(x){}await load();break}
 case'refresh':{toast('Refreshing the board…');const was=t.textContent;if(t.tagName=='BUTTON'){t.disabled=true;t.textContent='Refreshing…'}try{await load();toast('Refreshed at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'}))}finally{if(t.tagName=='BUTTON'){t.disabled=false;t.textContent=was}}break}
@@ -1775,4 +1775,56 @@ mrbox.addEventListener('change',e=>{const t=e.target,a=t.dataset.mr;
 })();
 </script>
 
+<script>
+/* One worker -> many beds: one activity, one worker, every bed ticked (same flow as ranch_aab). */
+const OM={};
+const omDay=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const omBed=id=>BEDS.find(x=>x.id==id),omLabel=id=>state(id).replace(/_/g,' ');
+const omCan=id=>!!(OM.act&&omBed(id).ok&&amCands(id).some(a=>a.name==OM.act));
+const omCrop=id=>{const c=cohortOf(id),p=propOf(id)[0];return c?c.crop+' · '+c.id:p?'Proposed '+p.id:''};
+const omInBay=()=>BEDS.filter(x=>x.bay==OM.bay&&omCan(x.id)&&(x.id+' '+omCrop(x.id)).toLowerCase().includes(OM.q.toLowerCase())).map(x=>x.id);
+function omAutoDate(){if(OM.touched)return;const c=[...OM.beds].map(cohortOf).find(c=>c&&/^\d{4}-\d\d-\d\d/.test(c.dob||''));OM.date=c?c.dob.slice(0,10):omDay(0)}
+function omOpen(){Object.assign(OM,{w:'',act:'',bay:'',q:'',beds:new Set(),date:omDay(0),touched:false,busy:false,msg:[],pv:''});
+ let o=el('omov');if(!o){o=document.body.appendChild(Object.assign(document.createElement('div'),{id:'omov',className:'ov'}));o.addEventListener('click',omClick);o.addEventListener('change',omChange);o.addEventListener('input',e=>{if(e.target.id=='omq'){OM.q=e.target.value;omBeds()}})}
+ o.style.display='flex';omDraw()}
+function omBeds(){const ids=omInBay(),all=ids.length&&ids.every(i=>OM.beds.has(i));
+ el('ombeds').innerHTML=!OM.act?'<p class="mu">Pick an activity first. Only beds that can take it will be listed.</p>':!ids.length?'<p class="mu">No bed in this bay can take this activity right now.</p>':
+ `<div class="row sp"><span class="mu">${ids.length} bed${ids.length>1?'s':''}</span><button class="chip" data-om="all">${all?'Clear shown':'Select all shown'}</button></div>`+ids.map(id=>{const open=tasksOf(id);
+ return `<div style="padding:6px 0;border-bottom:1px solid var(--ln)"><div class="row sp"><label><input type="checkbox" data-bed="${esc(id)}" ${OM.beds.has(id)?'checked':''}> <b>${esc(id)}</b> <span class="mu">${esc(omCrop(id))}</span></label><span class="row"><span class="mu">${esc(omLabel(id))}</span><button class="chip" data-om="pv" data-id="${esc(id)}">Preview</button></span></div>${OM.pv==id?`<div class="mu">${esc(bayName(id))} · ${open.length} open task${open.length==1?'':'s'}${open.map(t=>'<br>'+esc(actLabelId(t.act))+' · '+esc((WORKERS.find(w=>w.id==t.w)||{}).name||t.w)).join('')}</div>`:''}</div>`}).join('')}
+function omDraw(){const bays=BAYS.map(y=>({id:y[0],name:y[1],n:BEDS.filter(x=>x.bay==y[0]&&omCan(x.id)).length}));
+ if(!bays.some(y=>y.id==OM.bay))OM.bay=(bays.find(y=>y.n)||bays[0]||{}).id;
+ const n=OM.beds.size,ok=OM.w&&OM.act&&n&&!OM.busy,who=(WORKERS.find(w=>w.id==OM.w)||{}).name,opt=(v,t,cur)=>`<option value="${esc(v)}" ${v==cur?'selected':''}>${esc(t)}</option>`,
+ day=(k,t)=>`<button class="chip ${OM.date==omDay(k)?'on':''}" data-om="day" data-id="${k}">${t}</button>`,keep=(el('omcard')||{}).scrollTop||0;
+ el('omov').innerHTML=`<div class="card" id="omcard" style="width:min(720px,96vw);max-height:92vh;overflow:auto;display:grid;gap:10px">
+ <div><h2 style="margin:0">One Worker to Many Beds</h2><div class="mu">Pick one worker and one activity, choose a bay, then tick the beds they should do.</div></div>
+ <b>1 · Worker &amp; Activity</b>
+ <label>Worker<select id="omw" style="width:100%">${opt('','Select a worker...',OM.w)}${WORKERS.map(w=>{const c=S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length;return opt(w.id,w.name+' ('+w.id+') · '+(c?c+' open':'free'),OM.w)}).join('')}</select></label>
+ <label>Activity<select id="oma" style="width:100%">${opt('','Select an activity...',OM.act)}${ACTS.filter(a=>a.phase!='Planting').sort((a,b)=>a.name.localeCompare(b.name)).map(a=>opt(a.name,actLabelId(a.name),OM.act)).join('')}</select></label>
+ <b>2 · Pick Beds (${n} selected)</b>
+ <select id="ombay" aria-label="Select bay" ${OM.act?'':'disabled'}>${bays.map(y=>{const s=[...OM.beds].filter(i=>omBed(i).bay==y.id).length;return opt(y.id,y.name+': '+y.n+' available'+(s?' · '+s+' selected':''),OM.bay)}).join('')}</select>
+ <input id="omq" placeholder="Search this bay (bed, crop, cohort)..." value="${esc(OM.q)}">
+ <div id="ombeds" style="max-height:34vh;overflow:auto"></div>
+ <div class="row"><b>Schedule</b>${day(0,'Today')}${day(1,'Tomorrow')}<input type="date" id="omd" aria-label="Custom date" value="${OM.date}"></div>
+ <div class="mu">${!OM.w||!OM.act?'Pick a worker and an activity.':!n?'Tick the beds this worker should do.':esc(who+' → '+actLabelId(OM.act)+' on '+n+' bed'+(n>1?'s':''))}</div>
+ ${OM.msg.map(m=>`<div class="wn info">${esc(m)}</div>`).join('')}
+ <div class="row"><button class="btn" data-om="go" ${ok?'':'disabled'}>${OM.busy?'Assigning...':ok?'Assign '+n+' Bed'+(n>1?'s':''):'Assign'}</button><button class="btn o" data-om="close">Close</button></div></div>`;
+ omBeds();el('omcard').scrollTop=keep}
+function omChange(e){const t=e.target;if(OM.busy){omDraw();return}
+ if(t.id=='omw')OM.w=t.value;else if(t.id=='oma'){OM.act=t.value;OM.beds=new Set([...OM.beds].filter(omCan))}else if(t.id=='ombay'){OM.bay=t.value;OM.q=''}
+ else if(t.id=='omd'){OM.date=t.value||omDay(0);OM.touched=true}else if(t.dataset.bed){t.checked?OM.beds.add(t.dataset.bed):OM.beds.delete(t.dataset.bed);omAutoDate()}else return;
+ OM.msg=[];omDraw()}
+function omClick(e){const t=e.target.closest('[data-om]');if(!t)return;const a=t.dataset.om;
+ if(a=='close'){el('omov').style.display='none';return}
+ if(a=='pv'){OM.pv=OM.pv==t.dataset.id?'':t.dataset.id;omBeds();return}
+ if(OM.busy)return;
+ if(a=='all'){const ids=omInBay(),all=ids.every(i=>OM.beds.has(i));ids.forEach(i=>all?OM.beds.delete(i):OM.beds.add(i));omAutoDate()}
+ else if(a=='day'){OM.date=omDay(+t.dataset.id);OM.touched=true}
+ else if(a=='go'){omGo();return}
+ omDraw()}
+async function omGo(){if(OM.busy||!OM.w||!OM.act||!OM.beds.size)return;OM.busy=true;OM.msg=[];omDraw();
+ const done=[],bad=[],act=OM.act,w=OM.w;
+ for(const bed of [...OM.beds]){try{const k={i:S.tasks.length,bed,act,w,date:OM.date,st:'ASSIGNED'},x=await api('dispatch',k);k.sid=x.sid;S.tasks.push(k);OM.beds.delete(bed);done.push(bed)}catch(err){bad.push('Not assigned: '+bed+' – '+(err.message||err))}}
+ OM.busy=false;OM.msg=[...(done.length?['Assigned: '+done.join(', ')+'. Each task stays pending until the worker taps Start.']:[]),...bad,...(bad.length?['Beds that did not go through stay ticked. Press Refresh before retrying if a request timed out.']:[])];
+ all();omDraw()}
+</script>
 </body></html>

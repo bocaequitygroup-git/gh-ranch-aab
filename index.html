@@ -119,7 +119,22 @@ nav .dd:not(:has(.ddm button:not([style*="display: none"]))){display:none}
 .aw-w{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;border-top:1px solid var(--ln)}
 .aw-chip{display:inline-block;padding:1px 9px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;background:var(--av);color:var(--mu)}.aw-chip.ok{background:rgba(46,125,50,.16);color:#2e7d32}.aw-chip.warn{background:rgba(199,119,0,.16);color:#C77700}.aw-chip.info{background:rgba(91,143,201,.2);color:#5B8FC9}
 .aw-mini{border:0;background:none;color:var(--ac);font-size:11.5px;font-weight:700;cursor:pointer;padding:2px 4px}
-</style><style>.dc-act{border:1px solid var(--ln);border-radius:9px;padding:8px 10px;margin-bottom:8px;background:var(--av)}.dc-act .h{font-weight:700;font-size:12.5px;display:flex;justify-content:space-between;gap:6px;margin-bottom:3px}.dc-w{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;padding:3px 0}.dc-mini{border:none;background:none;color:var(--ac);font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;padding:2px 4px}</style></head><body>
+</style><style>.dc-act{border:1px solid var(--ln);border-radius:9px;padding:8px 10px;margin-bottom:8px;background:var(--av)}.dc-act .h{font-weight:700;font-size:12.5px;display:flex;justify-content:space-between;gap:6px;margin-bottom:3px}.dc-w{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;padding:3px 0}.dc-mini{border:none;background:none;color:var(--ac);font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;padding:2px 4px}</style><style>
+.inf-wrap{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2.6fr) minmax(150px,1fr);gap:8px;margin:0 0 10px}
+.inf-side,.inf-bay{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;background:var(--pn);font-size:12px}
+.inf-side.dash{border-style:dashed}
+.inf-main{display:grid;gap:6px;min-width:0}
+.inf-fp{font-size:12px;font-weight:700;color:var(--mu)}
+.inf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.inf-h{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.inf-use{font-size:11px;color:var(--mu);white-space:nowrap}
+.inf-t{font-weight:600;margin-top:2px}
+.inf-m{color:var(--mu);font-size:11.5px;margin-top:2px}
+.inf-perm{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.inf-chip{display:inline-block;border:1px solid var(--ac);color:var(--ac);border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700}
+.inf-chip.planned{border-color:#C77700;color:#C77700;margin:4px 0 0}
+@media(max-width:900px){.inf-wrap{grid-template-columns:1fr}.inf-grid{grid-template-columns:1fr}}
+</style></head><body>
 <nav><h1>Activity Assignment Board - Ngapori Ranch Greenhouse</h1><span class="pill" id="net"></span>
 <div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Planning &#9662;</button><div class="ddm" role="menu"><button data-a="plan" id="plb" role="menuitem">Season planning</button><button data-a="pcal" id="pcb" role="menuitem">Production calendars</button><button data-a="cprof" id="cpb" role="menuitem">Crop profile</button><button data-a="opl" id="opb" role="menuitem">Operation planner</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">People &#9662;</button><div class="ddm" role="menu"><button data-a="tmopen" id="tmb" role="menuitem">Team</button><button data-a="lhopen" id="lhb" role="menuitem">Labor hours</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Records &#9662;</button><div class="ddm" role="menu"><button data-a="archopen" id="arb" role="menuitem">Archive</button><button data-wl="open" id="wlb" role="menuitem" style="display:none">&#128167; Log water</button></div></div><button data-mrev="1" id="mrnav">Manager review</button><button data-a="refresh">Refresh</button><button data-a="theme">Theme</button><button data-a="login" id="lg">Log out</button></nav>
 <script>
@@ -131,6 +146,7 @@ document.addEventListener('click',e=>{const inItem=e.target.closest('nav .ddm bu
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()})})();
 </script>
 <main><section class="map"><div id="mrban"></div><div class="tb" id="tb"></div><div class="tb" id="vw"></div><div class="leg" id="lg2"></div>
+<div id="infra"></div>
 <svg id="svg" viewBox="0 0 780 770" role="img" aria-label="Greenhouse bed map"></svg></section><aside id="side"></aside></main>
 <div class="ov" id="ov"><div class="card"><b>Sign in</b><select id="lu"></select><input id="lp" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="btn" data-a="dologin">Log in</button><span class="mu">Managers and owners only.</span></div></div>
 <div class="ov" id="ov2"><div class="card" role="dialog" aria-modal="true" aria-label="Season planning"></div></div>
@@ -191,7 +207,32 @@ el('plb').style.display=canGen()?'':'none';el('opb').style.display=canGen()?'':'
 el('tb').innerHTML=['ALL','OCCUPIED','PROPOSED','AVAILABLE','UNVERIFIED','POST_HARVEST','EXCEPTION'].map(f=>`<button class="chip ${S.filt==f?'on':''}" data-f="${f}">${f.replace('_',' ').toLowerCase()}</button>`).join('')+`<button class="btn" data-a="queue">Assignment queue (${P.length})</button><button class="btn" data-mrev="1">Manager review${mrWaiting()?' ('+mrWaiting()+')':''}</button><button class="btn" data-a="onemany" style="background:#d9791f">&#128100; One worker to many beds</button>`;
 el('vw').innerHTML=['stage','queue'].map(v=>`<button class="chip ${S.view==v?'on':''}" data-v="${v}">${v=='stage'?'Current stage':'Queue priority'}</button>`).join('');
 const L=S.view=='stage'?Object.entries(STAGE):Object.entries(QCOL);el('lg2').innerHTML=L.map(([k,v])=>`<span><i style="background:${v}"></i>${k.replace('_',' ').toLowerCase()}</span>`).join('')+'<span><i style="background:#E4EDE6;border:1px solid #9bb0a2"></i>available</span><span><i style="background:#C77700;border-radius:50%"></i>required steps open</span>'}
-function drawMap(){let y=14,h='';BAYS.forEach(b=>{h+=`<text x="12" y="${y+8}" font-size="13" font-weight="600" fill="var(--tx)">${b[1]}</text>`;y+=16;
+
+/* ---- Greenhouse infrastructure (NGAPORI_RANCH_GREEN_HOUSE_INFRASTRUCTURE). Shown above the bed map. Live counts come from the board. ---- */
+const INFRA={
+ footprint:'Main cultivation footprint 120 × 340 ft · 40,800 sq ft (~0.94 ac) · 26 active beds · 39,168 sq ft net (0.90 ac)',
+ service:{name:'Service Header House',size:'40 × 120 ft · 4,800 sq ft',items:['Propagation wing · external systems','Hardening-off cooling zone · planned / ops','Walk-in cooler · 36°F (2.2°C) · 300 sq ft'],note:'Outside GH_BED_MASTER'},
+ bays:[
+  {id:'GH-1',name:'Bay 1 · Cold Climate Zone',type:'Heated In-Ground Soil Row',beds:5,bed:'4 × 288 ft',sq:5760,climate:'50–60°F / 10–15°C · max ridge-venting',walk:'2.0 ft fixed walkways',perm:['GH-1-R01 · ASP-GH','GH-1-R02 · SP-GH']},
+  {id:'GH-2',name:'Bay 2 · Temperate Commercial Canopy',type:'Rolling Aluminum Bench',beds:8,bed:'6 × 288 ft',sq:13824,climate:'65–72°F / 18–22°C · 70% RH micro-mist',walk:'2.5 ft shifting aisle',perm:[]},
+  {id:'GH-3',name:'Bay 3 · Indigenous Specialty Canopy',type:'Rolling Aluminum Bench · overhead micro-misting',beds:8,bed:'6 × 288 ft',sq:13824,climate:'Micro-misting benches · verify BPP zone',walk:'2.5 ft shifting aisle',perm:['GH-3-B01 · BTL-GH','GH-3-B02 · UGW-GH','GH-3-B03 · UGW-GH']},
+  {id:'GH-4',name:'Bay 4 · Tropical High-Wire House',type:'Hanging Gutter Line',beds:5,bed:'4 × 288 ft',sq:5760,climate:'75–85°F / 24–29°C · 17:00 thermal blanket',walk:'2.0 ft fixed lift tracks',perm:['GH-4-G01 · PLN-GH, TY-GH / CAS-GH']}
+ ],
+ bay5:{name:'Bay 5 · Packing House',status:'PLANNED',stations:['Intake & staging · 12 × 20 ft','Wet grading & wash line · 8 × 24 ft','Dry grading & pack line · 8 × 24 ft','Staging cooler · 42°F (5.6°C) · 15 × 20 ft','Delivery loading dock']}
+};
+function infraHtml(){
+  const inUse=id=>BEDS.filter(b=>b.bay===id&&cohortOf(b.id)).length;
+  const bay=x=>`<div class="inf-bay"><div class="inf-h"><b>${esc(x.name)}</b><span class="inf-use">${inUse(x.id)} of ${x.beds} in use</span></div>
+    <div class="inf-t">${esc(x.type)}</div><div class="inf-m">${esc(x.climate)}</div><div class="inf-m">${x.beds} beds · ${esc(x.bed)} · ${x.sq.toLocaleString('en-US')} sq ft · ${esc(x.walk)}</div>
+    ${x.perm.length?`<div class="inf-perm">${x.perm.map(p=>`<span class="inf-chip">Permanent · ${esc(p)}</span>`).join('')}</div>`:'<div class="inf-m">All rotational beds</div>'}</div>`;
+  const sv=INFRA.service, b5=INFRA.bay5;
+  return `<div class="inf-wrap">
+    <div class="inf-side dash"><b>${esc(sv.name)}</b><div class="inf-m">${esc(sv.size)}</div>${sv.items.map(i=>`<div class="inf-m">• ${esc(i)}</div>`).join('')}<div class="inf-m" style="margin-top:4px">${esc(sv.note)}</div></div>
+    <div class="inf-main"><div class="inf-fp">${esc(INFRA.footprint)}</div><div class="inf-grid">${INFRA.bays.map(bay).join('')}</div></div>
+    <div class="inf-side dash"><b>${esc(b5.name)}</b><span class="inf-chip planned">${esc(b5.status)}</span><div style="margin-top:6px">${b5.stations.map(i=>`<div class="inf-m">• ${esc(i)}</div>`).join('')}</div><div class="inf-m" style="margin-top:4px">Not selectable as a growing bed</div></div>
+  </div>`;
+}
+function drawMap(){el('infra').innerHTML=infraHtml();let y=14,h='';BAYS.forEach(b=>{h+=`<text x="12" y="${y+8}" font-size="13" font-weight="600" fill="var(--tx)">${b[1]}</text>`;y+=16;
 BEDS.filter(x=>x.bay==b[0]).forEach(bd=>{const st=state(bd.id),c=cohortOf(bd.id),dim=S.filt!='ALL'&&S.filt!=st,tk=tasksOf(bd.id).length,ex=exOf(bd.id).length,sel=S.sel==bd.id,rq=c?flow(bd.id).left:0;
 const lab=c?c.crop:propOf(bd.id).length?'Proposed: '+propOf(bd.id).map(p=>p.crop||p.id).join(', '):st=='UNVERIFIED'?'Not verified':'Available';
 h+=`<g class="bed" tabindex="0" role="button" data-b="${bd.id}" opacity="${dim?.25:1}" aria-label="${bd.id} ${esc(lab)}"><rect x="12" y="${y}" width="756" height="26" rx="5" fill="${fill(bd.id)}" stroke="${sel?'var(--tx)':st=='PROPOSED'?'#C77700':st=='UNVERIFIED'?'#889':'var(--ln)'}" stroke-width="${sel?2.5:1}" ${st=='PROPOSED'||st=='UNVERIFIED'?'stroke-dasharray="5 3"':''}/>

@@ -1634,6 +1634,7 @@ function allRows(){
       else if(!isReq)out.push(Object.assign({key:r.id,tab:'single',pending:true,state:'toverify',workers:[r.worker],whenMs:num(r.end),old:false,item:r,multi:false},base));
     })});
   return out}
+window.tabRows=tabRows;
 function tabRows(){const a=allRows();return{required:reqRows().filter(q=>!a.some(r=>r.group&&r.bed===q.bed&&r.act===q.act)),multi:a.filter(r=>r.tab==='multi'),single:a.filter(r=>r.tab==='single'),history:a.filter(r=>!r.pending&&r.state==='verified'),all:a}}
 function filt(rows){const q=MR.q.trim().toLowerCase(),f=MR.dFrom?new Date(MR.dFrom+'T00:00:00').getTime():0,t=MR.dTo?new Date(MR.dTo+'T23:59:59.999').getTime():0;
   const inDate=r=>(!f&&!t)||(r.pending&&!r.whenMs)||(r.whenMs&&(!f||r.whenMs>=f)&&(!t||r.whenMs<=t));

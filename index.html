@@ -600,7 +600,7 @@ function actLabelId(a){const x=(typeof ACTS!=='undefined'?ACTS:[]).find(y=>y.nam
 function activeWork(b){
 const T=tasksOf(b),view=S.awv||'activity',nmW=id=>{const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
 const isLive=t=>['ACTIVE','PAUSED','IN_PROGRESS'].includes(String(t.st).toUpperCase())||!!t.pr;
-const chip=t=>{if(!isLive(t))return'<span class="aw-chip info">Assigned</span>';const p=!!t.pr||String(t.st).toUpperCase()=='PAUSED';return `<span class="aw-chip ${p?'warn':'ok'}">${p?'Paused'+(t.pr?' &middot; '+esc(t.pr):''):'Active'}${t.mins!==''&&t.mins!=null?' &middot; '+t.mins+' min':''}</span>`};
+const chip=t=>{if(!isLive(t))return'<span class="aw-chip info">In progress</span>';const p=!!t.pr||String(t.st).toUpperCase()=='PAUSED';return `<span class="aw-chip ${p?'warn':'ok'}">${p?'Paused'+(t.pr?' &middot; '+esc(t.pr):''):'Active'}${t.mins!==''&&t.mins!=null?' &middot; '+t.mins+' min':''}</span>`};
 const seg=`<div class="aw-seg"><button data-a="awv" data-i="activity" class="${view=='activity'?'on':''}">By activity</button><button data-a="awv" data-i="worker" class="${view=='worker'?'on':''}">By worker</button></div>`;
 /* workers who already finished their part of a shared activity that is still open on this bed: every unverified
    ledger row for this bed+activity, same rule the Required-steps panel already uses (see shared() above). This used
@@ -614,7 +614,7 @@ if(!T.length)body='<p class="mu">No task is assigned or running on this bed.</p>
 else if(view=='activity'){const g={};T.forEach(t=>(g[t.act]=g[t.act]||[]).push(t));
   body=Object.keys(g).map(a=>{const L=g[a],live=L.some(isLive),fn=finished(a,L),n=fn.length;
     return `<div class="aw-act"><div class="aw-h"><span>${esc(actLabelId(a))}</span><span class="aw-chip ${live?'ok':'warn'}">${live?'In progress':'Assigned'}${n?' &middot; '+n+' of '+(n+L.length)+' finished':''}</span></div>`
-    +fn.map(r=>`<div class="aw-w"><span>&#10003; ${esc(r.worker)} <span class="mu">&middot; finished ${esc(fmT(r.end))}</span></span><span class="row">${r.verBy?'<span class="aw-chip ok">Verified</span>':'<span class="aw-chip warn">Finished, awaiting verification</span><button class="aw-mini" data-a="pone" data-i="'+esc(r.id)+'">Verify portion</button>'}</span></div>`).join('')
+    +fn.map(r=>`<div class="aw-w"><span>&#10003; ${esc(r.worker)} <span class="mu">&middot; finished ${esc(fmT(r.end))}</span></span><span class="row">${r.verBy?'<span class="aw-chip ok">Verified</span>':'<span class="aw-chip warn">Finished, awaiting check</span><button class="aw-mini" data-a="pone" data-i="'+esc(r.id)+'">Verify portion</button>'}</span></div>`).join('')
     +L.map(t=>`<div class="aw-w"><span>&#10003; ${esc(nmW(t.w))} <span class="mu">&middot; ${esc(t.date||'')}${t.start?' &middot; started '+fmT(t.start):''}</span></span><span class="row">${chip(t)}<button class="aw-mini" data-a="rt" data-i="${t.i}">Reassign</button><button class="aw-mini" data-a="dn" data-i="${t.i}">Close</button></span></div>`).join('')+'</div>'}).join('')}
 else{const ids=[...new Set(T.map(t=>String(t.w)))];
   body=ids.map(id=>{const all=S.tasks.filter(t=>String(t.w)==id&&t.st!='DONE');

@@ -132,6 +132,11 @@ nav .dd:not(:has(.ddm button:not([style*="display: none"]))){display:none}
 .inf-m{color:var(--mu);font-size:11.5px;margin-top:2px}
 .inf-perm{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
 .inf-chip{display:inline-block;border:1px solid var(--ac);color:var(--ac);border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700}
+.inf-beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;margin-top:6px}
+.inf-bed{display:flex;align-items:center;gap:5px;border:1px solid var(--ln);border-radius:6px;padding:3px 6px;font-size:11px;min-width:0}
+.inf-bed i{width:10px;height:10px;border-radius:3px;flex:none;border:1px solid #0003}
+.inf-bed span{color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.inf-bed em{font-style:normal;font-size:9.5px;font-weight:700;color:var(--ac);margin-left:auto}
 .inf-chip.planned{border-color:#C77700;color:#C77700;margin:4px 0 0}
 @media(max-width:900px){.inf-wrap{grid-template-columns:1fr}.inf-grid{grid-template-columns:1fr}}
 </style></head><body>
@@ -162,7 +167,7 @@ let TIMEOUT=45000;const IS_DEMO=!WEB_APP_URL;
 const STAGE={PRE_PLANTING:'#D8CFAE',GROWING:'#8FBF8A',HARVEST_READY:'#2E7D32',HARVEST_COMPLETE:'#7C8B98',TERMINATED:'#C9C2AE'};
 const QCOL={MUST_DO:'#B3261E',ATTENTION:'#C77700',ROUTINE:'#5B8FC9',PROPOSED:'#E0A526'};
 const BAYS=[['GH-1','Bay 1 Cold zone','R',5],['GH-2','Bay 2 Temperate canopy','B',8],['GH-3','Bay 3 Indigenous specialty','B',8],['GH-4','Bay 4 Tropical high-wire','G',5]];
-const BEDS=[];BAYS.forEach(b=>{for(let i=1;i<=b[3];i++)BEDS.push({id:`${b[0]}-${b[2]}${String(i).padStart(2,'0')}`,bay:b[0],ok:true})});
+const STATIONS=[];const BEDS=[];BAYS.forEach(b=>{for(let i=1;i<=b[3];i++)BEDS.push({id:`${b[0]}-${b[2]}${String(i).padStart(2,'0')}`,bay:b[0],ok:true})});
 BEDS.find(b=>b.id=='GH-3-B08').ok=false;
 const d=o=>{const x=new Date();x.setDate(x.getDate()+o);return x.toISOString().slice(0,10)};
 const C=[['ASP-GH-2027-W01','Asparagus','GH-1-R01','GROWING',-240,730,730],['SP-GH-2027-W01','Sweet Potatoes','GH-1-R02','GROWING',-120,100,120],['CAR-GH-2027-W01','Carrots','GH-1-R04','GROWING',-35,65,80],['BRO-GH-2027-W01','Broccoli','GH-1-R05','PRE_PLANTING',5,60,80],
@@ -183,8 +188,8 @@ catch(e){S.net='offline';S.err='cannot reach web app';throw new Error('Could not
 S.net='online';S.err='';if(!j.ok){if(j.error=='Session expired'){S.tok=null;S.user=null;S.needLogin=true;try{sessionStorage.removeItem('gh')}catch(x){}}throw new Error(j.error||'Workbook rejected the change')}return j}
 const WR=new Set(['pone','pchk','vapply','vapplyall','nrassign','gengo','vready','override','ovrow','ovapply','plant','ready','done','turn','term','move','verifybed','dispatch','dn','rt','appr','apprall','rej','nxassign']);
 async function load(){let r;try{r=await api('load')}catch(e){if(S.net!='offline')throw e;S.net='wait';try{drawTop()}catch(x){}r=await api('load')}   /* one automatic retry: the first call after idle is an Apps Script cold start */
-BAYS.length=BEDS.length=C.length=P.length=0;S.tasks.length=0;
-ACTS.length=0;ACTS.push(...(r.activities||[]));if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);C.push(...r.cohorts);P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i})));
+BAYS.length=BEDS.length=STATIONS.length=C.length=P.length=0;S.tasks.length=0;
+ACTS.length=0;ACTS.push(...(r.activities||[]));if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);STATIONS.push(...(r.stations||[]));C.push(...r.cohorts);P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i})));
 if(r.workers&&r.workers.length){WORKERS.length=0;WORKERS.push(...r.workers)}
 if(window.pcApply)pcApply(r.prop,r.plan,r.ops);HIST.length=0;HIST.push(...(r.history||[]));Object.keys(DONE).forEach(k=>delete DONE[k]);Object.assign(DONE,r.done||{});RECENT.length=0;RECENT.push(...(r.recent||[]));OVLOG.length=0;OVLOG.push(...(r.ovLog||[]));Object.keys(OVR).forEach(k=>delete OVR[k]);Object.assign(OVR,r.ovr||{});Object.keys(GATES).forEach(k=>delete GATES[k]);(r.gates||[]).forEach(g=>{GATES[g.bed]=g});window.REVIEW=Array.isArray(r.review)?r.review:[];window.REVIEW_OK=Array.isArray(r.review);S.upd=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 const cohortOf=b=>{const L=C.filter(c=>c.bed==b),rk={HARVEST_READY:0,GROWING:1,PRE_PLANTING:2},live=L.filter(c=>c.stage in rk).sort((x,y)=>rk[x.stage]-rk[y.stage]||String(x.dob||'9').localeCompare(String(y.dob||'9')));return live[0]||L[0]};   /* a bed can hold several cohorts (e.g. perennials): the one in the ground wins over one still waiting to be planted */
@@ -220,16 +225,27 @@ const INFRA={
  ],
  bay5:{name:'Bay 5 · Packing House',status:'PLANNED',stations:['Intake & staging · 12 × 20 ft','Wet grading & wash line · 8 × 24 ft','Dry grading & pack line · 8 × 24 ft','Staging cooler · 42°F (5.6°C) · 15 × 20 ft','Delivery loading dock']}
 };
+function bedList(x){
+  const bs=BEDS.filter(b=>b.bay===x.id); if(!bs.length)return '';
+  const permIds=x.perm.map(p=>p.split(' · ')[0]);
+  const cell=b=>{const st=state(b.id),c=cohortOf(b.id),lab=c?c.crop:st=='PROPOSED'?'proposed':st=='UNVERIFIED'?'not verified':'available',
+    dim=b.len&&b.wid?b.wid+' × '+b.len+' ft':x.bed;
+    return `<div class="inf-bed" title="${esc(b.id)} · ${esc(dim)} · ${esc(lab)}"><i style="background:${fill(b.id)}"></i><b>${esc(b.id.replace(/^GH-\d-/,''))}</b><span>${esc(lab)}</span>${permIds.includes(b.id)?'<em>permanent</em>':''}</div>`};
+  return `<div class="inf-beds">${bs.map(cell).join('')}</div>`}
+function stationList(){
+  if(STATIONS.length)return STATIONS.map(s=>`<div class="inf-m">• ${esc(s.name||s.id)} · ${s.wid&&s.len?esc(s.wid)+' × '+esc(s.len)+' ft':''} <span class="mu">(${esc(s.id)})</span></div>`).join('');
+  return INFRA.bay5.stations.map(i=>`<div class="inf-m">• ${esc(i)}</div>`).join('')}
 function infraHtml(){
   const inUse=id=>BEDS.filter(b=>b.bay===id&&cohortOf(b.id)).length;
   const bay=x=>`<div class="inf-bay"><div class="inf-h"><b>${esc(x.name)}</b><span class="inf-use">${inUse(x.id)} of ${x.beds} in use</span></div>
     <div class="inf-t">${esc(x.type)}</div><div class="inf-m">${esc(x.climate)}</div><div class="inf-m">${x.beds} beds · ${esc(x.bed)} · ${x.sq.toLocaleString('en-US')} sq ft · ${esc(x.walk)}</div>
+    ${bedList(x)}
     ${x.perm.length?`<div class="inf-perm">${x.perm.map(p=>`<span class="inf-chip">Permanent · ${esc(p)}</span>`).join('')}</div>`:'<div class="inf-m">All rotational beds</div>'}</div>`;
   const sv=INFRA.service, b5=INFRA.bay5;
   return `<div class="inf-wrap">
     <div class="inf-side dash"><b>${esc(sv.name)}</b><div class="inf-m">${esc(sv.size)}</div>${sv.items.map(i=>`<div class="inf-m">• ${esc(i)}</div>`).join('')}<div class="inf-m" style="margin-top:4px">${esc(sv.note)}</div></div>
     <div class="inf-main"><div class="inf-fp">${esc(INFRA.footprint)}</div><div class="inf-grid">${INFRA.bays.map(bay).join('')}</div></div>
-    <div class="inf-side dash"><b>${esc(b5.name)}</b><span class="inf-chip planned">${esc(b5.status)}</span><div style="margin-top:6px">${b5.stations.map(i=>`<div class="inf-m">• ${esc(i)}</div>`).join('')}</div><div class="inf-m" style="margin-top:4px">Not selectable as a growing bed</div></div>
+    <div class="inf-side dash"><b>${esc(b5.name)}</b><span class="inf-chip planned">${esc(b5.status)}</span><div style="margin-top:6px">${stationList()}</div><div class="inf-m" style="margin-top:4px">Not selectable as a growing bed</div></div>
   </div>`;
 }
 function drawMap(){const inf=S.board==='infra';el('infra').style.display=inf?'':'none';el('infra').innerHTML=inf?infraHtml():'';el('svg').style.display=inf?'none':'';['tb','vw','lg2'].forEach(i=>{const x=el(i);if(x)x.style.display=inf?'none':''});if(inf)return;let y=14,h='';BAYS.forEach(b=>{h+=`<text x="12" y="${y+8}" font-size="13" font-weight="600" fill="var(--tx)">${b[1]}</text>`;y+=16;

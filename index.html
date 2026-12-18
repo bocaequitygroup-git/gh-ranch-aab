@@ -165,7 +165,7 @@ async function api(action,payload){if(IS_DEMO)return{ok:true};const c=new AbortC
 try{const r=await fetch(WEB_APP_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:S.tok,...payload}),signal:c.signal});j=await r.json()}
 catch(e){S.net='offline';S.err='cannot reach web app';throw new Error('Could not reach the workbook')}finally{clearTimeout(t)}
 S.net='online';S.err='';if(!j.ok){if(j.error=='Session expired'){S.tok=null;S.user=null;S.needLogin=true;try{sessionStorage.removeItem('gh')}catch(x){}}throw new Error(j.error||'Workbook rejected the change')}return j}
-const WR=new Set(['vapply','vapplyall','nrassign','gengo','vready','override','ovrow','ovapply','plant','ready','done','turn','term','move','verifybed','dispatch','dn','rt','appr','apprall','rej','nxassign']);
+const WR=new Set(['pone','pchk','vapply','vapplyall','nrassign','gengo','vready','override','ovrow','ovapply','plant','ready','done','turn','term','move','verifybed','dispatch','dn','rt','appr','apprall','rej','nxassign']);
 async function load(){let r;try{r=await api('load')}catch(e){if(S.net!='offline')throw e;S.net='wait';try{drawTop()}catch(x){}r=await api('load')}   /* one automatic retry: the first call after idle is an Apps Script cold start */
 BAYS.length=BEDS.length=C.length=P.length=0;S.tasks.length=0;
 ACTS.length=0;ACTS.push(...(r.activities||[]));if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);C.push(...r.cohorts);P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i})));
@@ -258,15 +258,16 @@ ${ovPanel(cand)}</div>`}
    Required post-harvest (turnover) and pre-planting steps must all be completed and verified by a manager before planting. Every activity of those two phases is listed;
    steps that do not count yet (other planting method, already cleared at turnover, starts after turnover) are listed greyed with the reason. */
 const ovOk=(a,b)=>(['Pre-Planting','Harvest','Post-Harvest'].includes(a.phase)||a.req=='Yes')&&!(DONE[b]||[]).includes(a.name);
-/* Shared step: two or more workers on one activity. Each portion is checked, then the step is verified once. */
+/* Shared step: two or more workers on one activity. Each worker's finished portion is verified on its own; the other workers keep working. */
 function shared(b,act){const done=(window.REVIEW||[]).filter(r=>r.bed==b&&r.act==act&&!r.verBy),open=tasksOf(b).filter(t=>t.act==act);
-return new Set([...done.map(r=>String(r.wid||r.worker)),...open.map(t=>String(t.w))]).size<2?null:{done,open,ready:!open.length&&done.every(r=>r.pcBy)}}
-function portionsHtml(b,act){const x=shared(b,act);if(!x)return'';const nm=id=>(WORKERS.find(w=>w.id==id)||{name:id}).name;
-return `<div style="margin:0 0 8px 24px"><div class="mu">${x.done.filter(r=>r.pcBy).length} of ${x.done.length+x.open.length} portions checked</div>${x.done.map(r=>`<div class="row sp"><span>${esc(r.worker)}</span>${r.pcBy?'<span class="mu">Checked by '+esc(r.pcBy)+'</span>':`<button class="chip" data-a="pchk" data-i="${esc(r.id)}">Check</button>`}</div>`).join('')}${x.open.map(t=>`<div class="row sp"><span>${esc(nm(t.w))}</span><span class="mu">Still working</span></div>`).join('')}</div>`}
-function verifiableIds(b){const gi=gateInfo(b);return gi?gi.rows.filter(r=>r.g&&String(r.g.status||'').toUpperCase()=='DONE'&&r.g.logId&&(shared(b,r.a.name)||{ready:true}).ready).map(r=>String(r.g.logId)):[]}
-function verifyPanelHtml(b){const gi=gateInfo(b);if(!gi)return'';const items=gi.rows.filter(r=>r.g&&String(r.g.status||'').toUpperCase()=='DONE'&&r.g.logId);if(!items.length)return'';
-const sel=S.vsel||new Set(),picked=items.filter(r=>sel.has(String(r.g.logId))).length;
-return `<div class="vpanel"><b>Verify completed work</b><div class="mu">${items.length} step${items.length==1?'':'s'} done and waiting for your check. Tick the ones you checked, or verify all.</div>${items.map(r=>`<label class="vrow"><input type="checkbox" data-a="vsel" data-i="${esc(r.g.logId)}" ${sel.has(String(r.g.logId))?'checked':''}> <span>${esc(r.a.id)} ${esc(r.a.name)} <span class="mu">${esc(r.g.worker||'')}</span></span></label>`+portionsHtml(b,r.a.name)).join('')}<div class="row"><button class="btn o" data-a="vall">Select all (${items.length})</button><button class="btn" data-a="vapply"${picked?'':' disabled'}>Verify selected (${picked})</button><button class="btn o" data-a="vapplyall">Verify all (${items.length})</button></div></div>`}
+return new Set([...done.map(r=>String(r.wid||r.worker)),...open.map(t=>String(t.w))]).size<2?null:{done,open}}
+/* the finished, unverified portions of one gate step (older servers send only the single logId) */
+function gatePorts(r){const g=r.g||{};if(Array.isArray(g.portions))return g.portions.filter(p=>!p.verified&&p.logId);
+return String(g.status||'').toUpperCase()=='DONE'&&g.logId?[{logId:g.logId,worker:g.worker,end:g.end}]:[]}
+function verifiableIds(b){const gi=gateInfo(b);return gi?[].concat(...gi.rows.map(r=>gatePorts(r).map(p=>String(p.logId)))):[]}
+function verifyPanelHtml(b){const gi=gateInfo(b);if(!gi)return'';const items=[];gi.rows.forEach(r=>gatePorts(r).forEach(p=>items.push({r,p})));if(!items.length)return'';
+const sel=S.vsel||new Set(),picked=items.filter(x=>sel.has(String(x.p.logId))).length;
+return `<div class="vpanel"><b>Verify completed work</b><div class="mu">${items.length} finished portion${items.length==1?'':'s'} waiting for your check. Each worker's portion is verified on its own, so you do not have to wait for the others. Tick the ones you checked, or verify all.</div>${items.map(({r,p})=>`<label class="vrow"><input type="checkbox" data-a="vsel" data-i="${esc(p.logId)}" ${sel.has(String(p.logId))?'checked':''}> <span>${esc(r.a.id)} ${esc(r.a.name)} <span class="mu">${esc(p.worker||'')}${p.end?' &middot; finished '+esc(fmT(p.end)):''}</span>${r.g&&r.g.open?` <span class="aw-chip info">${r.g.open} still working</span>`:''}</span></label><div class="row" style="margin:0 0 6px 24px"><button class="chip" data-a="pone" data-i="${esc(p.logId)}">Verify this portion</button></div>`).join('')}<div class="row"><button class="btn o" data-a="vall">Select all (${items.length})</button><button class="btn" data-a="vapply"${picked?'':' disabled'}>Verify selected (${picked})</button><button class="btn o" data-a="vapplyall">Verify all (${items.length})</button></div></div>`}
 function gateInfo(b){const c=cohortOf(b),s=c?c.stage:'';if(!['','PRE_PLANTING','HARVEST_COMPLETE','TERMINATED'].includes(s))return null;
 const bd=BEDS.find(x=>x.id==b),dn=DONE[b]||[],ov=OVR[b]||{},turn=s=='HARVEST_COMPLETE'||s=='TERMINATED',hist=HIST.some(x=>x.bed==b),gs=(GATES[b]||{steps:[]}).steps,
 phs=turn?(s=='TERMINATED'?['Post-Harvest','Pre-Planting']:['Harvest','Post-Harvest','Pre-Planting']):['Post-Harvest','Pre-Planting'];
@@ -283,7 +284,7 @@ const cr=rows.filter(r=>r.counted),left=cr.filter(r=>!r.done).length,wait=cr.fil
 return{c,s,turn,rows,left,wait,total:cr.length,ready:!!c&&s=='PRE_PLANTING'&&!!c.ver}}
 function gateRowsHtml(g,b,mode){const tg=(x,col)=>`<span class="tag" style="background:${col};color:#fff">${x}</span>`;
 return g.rows.map((r,i)=>{const a=r.a,sel=S.picked.some(p=>p.act==a.name);
-const st=r.o?tg('Overridden','#C77700')+' <span class="mu">'+esc(r.o.by)+': '+esc(r.o.reason)+'</span>':r.ver?tg('Verified','#2e7d32')+(r.g&&r.g.by?' <span class="mu">'+esc(r.g.by)+'</span>':''):r.done?tg('Done, awaiting verification','#5B8FC9')+(r.g&&r.g.worker?' <span class="mu">'+esc(r.g.worker)+'</span>':''):r.t?tg(esc(String(r.t.st).replace(/_/g,' ').toLowerCase().replace(/^./,c=>c.toUpperCase())),'#5B8FC9')+' <span class="mu">'+esc(r.t.w)+'</span>':!r.counted?tg(r.tag,'#889')+' <span class="mu">'+esc(r.note)+'</span>':tg('open','#C77700');
+const st=r.o?tg('Overridden','#C77700')+' <span class="mu">'+esc(r.o.by)+': '+esc(r.o.reason)+'</span>':r.ver?tg('Verified','#2e7d32')+(r.g&&r.g.by?' <span class="mu">'+esc(r.g.by)+'</span>':''):r.done&&r.g&&r.g.open?tg('Partly done: '+r.g.open+' still working','#5B8FC9')+' <span class="mu">'+esc((r.g.portions||[]).map(p=>p.worker+(p.verified?' (verified)':' (finished)')).join(', '))+'</span>':r.done?tg('Done, awaiting verification','#5B8FC9')+(r.g&&r.g.worker?' <span class="mu">'+esc(r.g.worker)+'</span>':''):r.t?tg(esc(String(r.t.st).replace(/_/g,' ').toLowerCase().replace(/^./,c=>c.toUpperCase())),'#5B8FC9')+' <span class="mu">'+esc(r.t.w)+'</span>':!r.counted?tg(r.tag,'#889')+' <span class="mu">'+esc(r.note)+'</span>':tg('open','#C77700');
 const can=mode=='assign'&&!r.done&&!r.t&&!r.skip&&!why(a,b),ovb=!r.done;   // a manager can override ANY post-harvest or pre-planting step, including greyed ones (for example no previous harvest)
 return (i==0||secOf(g.rows[i-1].a)!=secOf(a)?`<div style="margin-top:8px"><b>${SEC[secOf(a)]}</b></div>`:'')+`<div class="row sp" style="padding:5px 0 5px 9px;border-bottom:1px solid var(--ln);border-left:4px solid ${r.ver?'#2e7d32':r.done?'#5B8FC9':r.counted?'#C77700':'#bbb'};${!r.counted&&!r.done&&!r.t?'opacity:.7':''}"><span><b>${r.done?'&#9745;':'&#9744;'}</b> ${esc(a.id)} ${esc(a.name)} <span class="mu">${esc(a.phase)}</span><br>${st}</span>${can?`<button class="chip" data-a="pick" data-i="${esc(a.name)}">${sel?'selected':'select'}</button>`:''}${ovb?`<label class="chip" style="cursor:pointer;white-space:nowrap" title="Tick to override this step"><input type="checkbox" data-a="ovchk" data-i="${esc(a.name)}" ${S.ovSet.has(a.name)?'checked':''}> override</label>`:''}</div>`}).join('')}
 function readyTag(b){const g=gateInfo(b);if(!g){const ci=clearedInfo(b);return ci&&ci.total?` <span class="tag" style="background:${ci.ok==ci.total?'#2e7d32':'#C77700'};color:#fff">${ci.ok==ci.total?'CLEARED':'CHECK STEPS'}</span>`:''}if(!g.total&&!g.ready)return'';const t=(x,col)=>` <span class="tag" style="background:${col};color:#fff">${x}</span>`;
@@ -577,12 +578,12 @@ function nrHead(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b).
  +`<div class="row sp" style="margin-top:6px"><h2>Bed ${esc(b)}</h2><button class="btn o" data-a="close">&#10005;</button></div><div class="mu">${esc(bayName(b))} &middot; GREENHOUSE bed</div><div style="font-weight:700;letter-spacing:.03em;margin:2px 0 6px">${lab}</div>`
  +`<div class="tabs">${T.map(t=>`<button class="${S.tab==t[0]?'on':''}" data-t="${t[0]}" ${t[2]?'title="'+t[2]+'"':''}>${t[1]}</button>`).join('')}</div>`}
 function nrAssignBar(b){const gi=gateInfo(b),open=gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).map(r=>r.a.name),sel=S.picked.filter(p=>open.includes(p.act)).length||0,wk=S.nxW||(WORKERS[0]||{}).id,dd=S.nxD||'0';
- return (!IS_DEMO&&S.build!='2026-12-16-postharvest-gate-b'?'<div class="wn error" style="font-size:13px"><b>The deployed Code_GH.gs is out of date</b> (build: '+esc(S.build||'none')+'). Post-harvest steps cannot be assigned until you deploy the new version: Deploy &gt; Manage deployments &gt; edit &gt; New version.</div>':'')+(S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b>Assign result:</b> '+esc(S.nxErr)+'</div>':'')+`<div class="card"><div class="row sp"><b>Assign open steps</b><span class="mu">${sel} selected of ${open.length} open</span></div><div class="row" style="margin-top:6px"><button class="chip" data-a="nrall">Select all open</button><button class="chip" data-a="clrp">Clear selection</button><button class="btn o" data-a="nrscroll">Bulk assign...</button></div>
+ return (!IS_DEMO&&S.build!='2026-12-17-portion-verify'?'<div class="wn error" style="font-size:13px"><b>The deployed Code_GH.gs is out of date</b> (build: '+esc(S.build||'none')+'). Post-harvest steps cannot be assigned until you deploy the new version: Deploy &gt; Manage deployments &gt; edit &gt; New version.</div>':'')+(S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b>Assign result:</b> '+esc(S.nxErr)+'</div>':'')+`<div class="card"><div class="row sp"><b>Assign open steps</b><span class="mu">${sel} selected of ${open.length} open</span></div><div class="row" style="margin-top:6px"><button class="chip" data-a="nrall">Select all open</button><button class="chip" data-a="clrp">Clear selection</button><button class="btn o" data-a="nrscroll">Bulk assign...</button></div>
  <div class="row" style="margin-top:8px"><select id="nxw">${WORKERS.map(w=>`<option value="${esc(w.id)}" ${w.id==wk?'selected':''}>${esc(w.name)} (${S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length} open)</option>`).join('')}</select><select id="nxd"><option value="0" ${dd=='0'?'selected':''}>Today</option><option value="1" ${dd=='1'?'selected':''}>Tomorrow</option></select><button class="btn" data-a="nrassign" ${open.length?'':'disabled'}>Assign ${sel?sel+' selected':'open'} step${(sel||open.length)>1?'s':''}</button></div></div>`}
 function nrSteps(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],tg=(x,col)=>`<span class="tag" style="background:${col};color:#fff">${x}</span>`;
  const rows=g.rows.filter(r=>r.counted||r.done||r.t);
  const li=rows.map((r,i)=>{const a=r.a,w=r.done||r.t?'':why(a,b),can=!r.done&&!r.t&&!w,on=S.picked.some(p=>p.act==a.name);
-  const st=r.o?tg('Overridden','#C77700')+' <span class="mu">'+esc(r.o.by)+': '+esc(r.o.reason)+'</span>':r.ver?tg('Verified','#2e7d32')+(r.g&&r.g.by?' <span class="mu">'+esc(r.g.by)+'</span>':''):r.done?tg('Done, awaiting verification','#5B8FC9'):r.t?tg(esc(String(r.t.st).toLowerCase()),'#5B8FC9')+' <span class="mu">'+esc(r.t.w)+'</span>':'<span class="mu">'+esc(r.note&&!w?r.note:w||'open')+'</span>';
+  const st=r.o?tg('Overridden','#C77700')+' <span class="mu">'+esc(r.o.by)+': '+esc(r.o.reason)+'</span>':r.ver?tg('Verified','#2e7d32')+(r.g&&r.g.by?' <span class="mu">'+esc(r.g.by)+'</span>':''):r.done&&r.g&&r.g.open?tg('Partly done: '+r.g.open+' still working','#5B8FC9')+' <span class="mu">'+esc((r.g.portions||[]).map(p=>p.worker+(p.verified?' (verified)':' (finished)')).join(', '))+'</span>':r.done?tg('Done, awaiting verification','#5B8FC9'):r.t?tg(esc(String(r.t.st).toLowerCase()),'#5B8FC9')+' <span class="mu">'+esc(r.t.w)+'</span>':'<span class="mu">'+esc(r.note&&!w?r.note:w||'open')+'</span>';
   const ov=!r.done?` <span class="mu">&mdash;</span> <label style="cursor:pointer;color:#1a6fd4;text-decoration:underline" title="Tick to override this step"><input type="checkbox" data-a="ovchk" data-i="${esc(a.name)}" ${S.ovSet.has(a.name)?'checked':''}> override</label>`:'';
   return (i==0||secOf(rows[i-1].a)!=secOf(a)?`<div style="margin-top:10px"><b>${SEC[secOf(a)]}</b></div>`:'')+`<div style="padding:6px 0 6px 9px;border-bottom:1px solid var(--ln);border-left:4px solid ${r.ver||r.done?'#2e7d32':'#C77700'}"><label style="${can||r.done?'':'opacity:.85'}"><input type="checkbox" data-a="pick" data-i="${esc(a.name)}" ${on?'checked':''} ${can?'':'disabled'}> <b>${esc(a.id)}: ${esc(a.name)}</b> <span class="mu">${esc(a.phase)}</span></label><div style="margin-left:22px">${st}${ov}</div></div>`}).join('');
  const pi=(()=>{const cc=c||(pr?{id:pr.id,crop:pr.crop}:null);const x=cc?propInfo(cc):'';return x?x.replace('<b>Propagation info</b>','<b>&#8505; Propagation Info</b>'):''})();
@@ -603,18 +604,18 @@ const chip=t=>{if(!isLive(t))return'<span class="aw-chip info">Assigned</span>';
 const seg=`<div class="aw-seg"><button data-a="awv" data-i="activity" class="${view=='activity'?'on':''}">By activity</button><button data-a="awv" data-i="worker" class="${view=='worker'?'on':''}">By worker</button></div>`;
 /* workers who already finished their part of a shared activity that is still open on this bed (unverified ledger rows since it was dispatched) */
 const finished=(a,L)=>{const since=Math.min(...L.map(t=>new Date(t.date+'T00:00:00').getTime()).filter(x=>!isNaN(x)));
-  return (window.REVIEW||[]).filter(r=>r.bed==b&&r.act==a&&!r.verBy&&(!isFinite(since)||!r.end||r.end>=since-6e4))};
+  return (window.REVIEW||[]).filter(r=>r.bed==b&&r.act==a&&(!isFinite(since)||!r.end||r.end>=since-6e4)).sort((x,y)=>(x.end||0)-(y.end||0))};
 let body;
 if(!T.length)body='<p class="mu">No task is assigned or running on this bed.</p>';
 else if(view=='activity'){const g={};T.forEach(t=>(g[t.act]=g[t.act]||[]).push(t));
   body=Object.keys(g).map(a=>{const L=g[a],live=L.some(isLive),fn=finished(a,L),n=fn.length;
     return `<div class="aw-act"><div class="aw-h"><span>${esc(actLabelId(a))}</span><span class="aw-chip ${live?'ok':'warn'}">${live?'In progress':'Assigned'}${n?' &middot; '+n+' of '+(n+L.length)+' finished':''}</span></div>`
-    +fn.map(r=>`<div class="aw-w"><span>&#10003; ${esc(r.worker)} <span class="mu">&middot; finished ${esc(fmT(r.end))}</span></span><span class="aw-chip ${r.pcBy?'ok':'warn'}">${r.pcBy?'Completed and checked':'Finished, awaiting check'}</span></span></div>`).join('')
+    +fn.map(r=>`<div class="aw-w"><span>&#10003; ${esc(r.worker)} <span class="mu">&middot; finished ${esc(fmT(r.end))}</span></span><span class="row">${r.verBy?'<span class="aw-chip ok">Verified</span>':'<span class="aw-chip warn">Finished, awaiting verification</span><button class="aw-mini" data-a="pone" data-i="'+esc(r.id)+'">Verify portion</button>'}</span></div>`).join('')
     +L.map(t=>`<div class="aw-w"><span>&#10003; ${esc(nmW(t.w))} <span class="mu">&middot; ${esc(t.date||'')}${t.start?' &middot; started '+fmT(t.start):''}</span></span><span class="row">${chip(t)}<button class="aw-mini" data-a="rt" data-i="${t.i}">Reassign</button><button class="aw-mini" data-a="dn" data-i="${t.i}">Close</button></span></div>`).join('')+'</div>'}).join('')}
 else{const ids=[...new Set(T.map(t=>String(t.w)))];
   body=ids.map(id=>{const all=S.tasks.filter(t=>String(t.w)==id&&t.st!='DONE');
     return `<div class="aw-act"><div class="aw-h"><span>${esc(nmW(id))}</span><span class="mu">${all.length} open task${all.length==1?'':'s'}</span></div>${all.map(t=>`<div class="aw-w"><span>${t.bed==b?'<b>':''}${esc(t.bed)} ${esc(actLabelId(t.act))}${t.bed==b?'</b>':''}</span>${chip(t)}</div>`).join('')}</div>`}).join('')}
-const chipOf=x=>{const r=(window.REVIEW||[]).find(z=>z.bed==b&&z.act==x.act&&z.end&&x.at&&Math.abs(z.end-x.at)<3e5);return r&&r.verBy?'<span class="aw-chip ok">Verified</span>':r&&r.pcBy?'<span class="aw-chip ok">Checked</span>':'<span class="aw-chip info">Completed</span>'};
+const chipOf=x=>{const r=(window.REVIEW||[]).find(z=>z.bed==b&&z.act==x.act&&z.end&&x.at&&Math.abs(z.end-x.at)<3e5);return r&&r.verBy?'<span class="aw-chip ok">Verified</span>':T.some(t=>t.act==x.act)?'<span class="aw-chip warn">Portion complete</span>':'<span class="aw-chip info">Complete</span>'};
 const rec=RECENT.filter(x=>x.bed==b).slice(0,3).map(x=>`<div class="row sp" style="padding:2px 0"><span>${esc(actLabelId(x.act))} &middot; ${esc(x.w)}</span><span>${chipOf(x)} <span class="mu">${fmT(x.at)}</span></span></div>`).join('');
 return `<div class="card aw-box"><b>Active dispatches on ${esc(b)}</b>${T.length?seg:''}${body}${rec?`<div class="mu" style="margin:8px 0 2px;font-weight:700">Recently completed</div>${rec}`:''}</div>`}
 function nrDispatches(b){return activeWork(b)}
@@ -720,7 +721,8 @@ function drawGenView(){const o=el('ov2'),g=S.gen;o.style.display=g?'flex':'none'
 document.addEventListener('click',async e=>{const pl0=el('pl');if(pl0)S.psc=pl0.scrollTop;const ov0=el('ovr');if(ov0)S.ovWhy=ov0.value;const t=e.target.closest('[data-a],[data-f],[data-v],[data-b],[data-t],[data-c]');if(!t)return;const D=t.dataset,b=S.sel,c=b&&cohortOf(b);
 if(D.f)S.filt=D.f;else if(D.v)S.view=D.v;else if(D.b){S.sel=D.b;S.queue=false;S.tab=notReady(D.b)?'Required':'Overview';S.multi=false;S.picked=[];S.extra=new Set();S.cat='ALL';S.ovSet=new Set();S.ovWhy='';if(S.oneWM){S.tab='Activity';S.multi=true}}else if(D.t){S.tab=D.t;S.multi=false}else if(D.c)S.cat=D.c;
 else try{if(WR.has(D.a)){if(S.busy)return;S.busy=true;if(t.tagName=='BUTTON'){t.dataset.txt=t.textContent;t.disabled=true;t.textContent='Working...'}}S.nxErr='';switch(D.a){case'close':S.sel=null;S.queue=false;S.oneWM=false;break;
-case'pchk':{await api('checkPortion',{ids:[D.i]});toast('Portion checked');await load();break}
+case'pone':{await api('verifyWork',{ids:[D.i]});toast('Portion verified');await load();break}
+case'pchk':{await api('verifyWork',{ids:[D.i]});toast('Portion verified');await load();break}
 case'vsel':{S.vsel=S.vsel||new Set();const k=String(D.i);S.vsel.has(k)?S.vsel.delete(k):S.vsel.add(k);break}
 case'vall':{S.vsel=new Set(verifiableIds(b));break}
 case'vapply':case'vapplyall':{const ok=verifiableIds(b),ids=D.a=='vapplyall'?ok:[...(S.vsel||[])].filter(x=>ok.includes(x));if(!ids.length){toast('Nothing to verify');break}await api('verifyWork',{ids});S.vsel=new Set();toast('Verified '+ids.length+' step'+(ids.length>1?'s':''));await load();break}
@@ -1568,8 +1570,9 @@ finally{btn.disabled=false;btn.textContent='Shortfall crop'}};
 <script>
 (()=>{
 /* Manager Review Board. Same structure as the open-field board (ranch_aab):
- *  - Multi-worker approvals: work done by 2+ workers on the same bed + activity + day is ONE row. Check each worker's portion
- *    (checkPortion), then Approve once to verify the whole activity (verifyWork). The server refuses a shared verify while a portion is unchecked.
+ *  - Multi-worker approvals: work done by 2+ workers on the same bed + activity + day is ONE row, with workers who are still working listed
+ *    as open portions. Each worker's finished portion is verified on its own (verifyWork with that portion's id); nobody waits for the others
+ *    and no session is closed.
  *  - Single-worker & maintenance: one worker, Verify.
  *  - Required activities: the gate steps that unlock a bed (this is greenhouse-specific; open field has no gates).
  *  - Activity history: everything verified in the last 30 days (the server sends 30 days).
@@ -1598,19 +1601,28 @@ const isLong=r=>num(r.min)>=LONG_MIN||/forgot|forgo(t|tten)?\s*(to\s*)?pause|nev
 const durBadge=r=>!r||!r.min?'':`<span class="rb-chip ${isLong(r)?'danger':''}" title="Logged duration">${esc(r.min)} min</span>`+(isLong(r)?` <span class="rb-chip warn" title="Unusually long: confirm the worker did not forget to pause the timer.">\u26A0 Long duration</span>`:'');
 
 /* ---- data: everything is built from window.REVIEW (server 'load' -> review) and GATES ---- */
-function reqRows(){const out=[];Object.keys(GATES).sort().forEach(bed=>{const g=GATES[bed];(g&&g.steps||[]).forEach(s=>{const st=String(s.status||'OPEN').toUpperCase(),can=st==='DONE'&&!!s.logId;
-  out.push({key:'r|'+bed+'|'+s.act,tab:'required',pending:st!=='VERIFIED',state:can?'toverify':st==='VERIFIED'?'verified':'open',openSt:st,logId:s.logId?String(s.logId):'',can,bed,bay:bayOf({bed}),cohort:g.cohort||'',act:s.act,grp:'',
-    workers:s.worker?[s.worker]:[],whenMs:0,old:false,by:s.by||'',item:null,multi:false})})});return out}
+function reqRows(){const out=[];Object.keys(GATES).sort().forEach(bed=>{const g=GATES[bed];(g&&g.steps||[]).forEach(s=>{const st=String(s.status||'OPEN').toUpperCase(),
+  pend=Array.isArray(s.portions)?s.portions.filter(p=>!p.verified&&p.logId).map(p=>String(p.logId)):(st==='DONE'&&s.logId?[String(s.logId)]:[]),can=pend.length>0,
+  wk=Array.isArray(s.portions)&&s.portions.length?s.portions.map(p=>p.worker).filter(Boolean):(s.worker?[s.worker]:[]);
+  out.push({key:'r|'+bed+'|'+s.act,tab:'required',pending:st!=='VERIFIED',state:can?'toverify':st==='VERIFIED'?'verified':'open',openSt:st,logId:pend[0]||'',pendIds:pend,can,bed,bay:bayOf({bed}),cohort:g.cohort||'',act:s.act,grp:'',
+    workers:[...new Set(wk)],whenMs:0,old:false,by:s.by||'',item:null,multi:false})})});return out}
 function allRows(){
-  const rs=window.REVIEW||[],cut=Date.now()-ACTIVE_DAYS*DAY,g={};
+  const rs=window.REVIEW||[],cut=Date.now()-ACTIVE_DAYS*DAY,g={},nmW=id=>{const w=(typeof WORKERS!=='undefined'?WORKERS:[]).find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
   rs.forEach(r=>{const k=r.bed+'|'+r.act+'|'+(r.day||new Date(r.end).toDateString());(g[k]=g[k]||[]).push(r)});
+  /* Workers who still have the same activity open on the bed (assigned, working or paused) belong to the newest group finished since that work was dispatched,
+     whether or not its portions are already verified, so a verified portion stays on the board while the others work. */
+  const byAct={};Object.keys(g).forEach(k=>{const f=g[k][0],ek=f.bed+'|'+f.act;(byAct[ek]=byAct[ek]||{bed:f.bed,act:f.act,ks:[]}).ks.push(k)});
+  const opens={};Object.keys(byAct).forEach(ek=>{const n=byAct[ek],ot=tasksOf(n.bed).filter(t=>t.act==n.act);if(!ot.length)return;
+    const since=Math.min(...ot.map(t=>new Date(t.date+'T00:00:00').getTime()).filter(x=>!isNaN(x))),endOf=k=>Math.max(...g[k].map(r=>num(r.end)));
+    const c=n.ks.filter(k=>!isFinite(since)?g[k].some(r=>!r.verBy):endOf(k)>=since-6e4).sort((x,y)=>endOf(y)-endOf(x))[0];if(c)opens[c]=ot});
   const out=[];
-  Object.keys(g).forEach(k=>{const rows=g[k],ws=[...new Set(rows.map(r=>r.wid||r.worker))],multi=ws.length>1,pend=rows.filter(r=>!r.verBy),f=rows[0],isReq=!!f.req;
+  Object.keys(g).forEach(k=>{const rows=g[k],op=opens[k]||[],ws=[...new Set(rows.map(r=>r.wid||r.worker).concat(op.map(t=>String(t.w))))],multi=ws.length>1,pend=rows.filter(r=>!r.verBy),f=rows[0],isReq=!!f.req;
     const base={bed:f.bed,bay:bayOf(f),cohort:f.cohort||'',act:f.act,grp:f.grp||''};
-    if(multi&&pend.length){
-      const ports=rows.map(r=>({id:r.id,name:r.worker,wid:r.wid||r.worker,min:r.min,end:r.end,qty:r.qty,notes:r.notes,checked:!!(r.pcBy||r.verBy),by:r.pcBy||r.verBy||'',at:r.pcAt||r.verAt||0,verified:!!r.verBy}));
-      const need=ports.filter(p=>!p.checked).length;
-      out.push(Object.assign({key:'g|'+k,tab:'multi',pending:true,state:need?'waiting':'ready',group:true,ports,need,done:ports.length-need,total:ports.length,
+    if(multi&&(pend.length||op.length)){
+      const ports=rows.slice().sort((x,y)=>num(x.end)-num(y.end)).map(r=>({id:r.id,name:r.worker,wid:r.wid||r.worker,min:r.min,end:r.end,qty:r.qty,notes:r.notes,verified:!!r.verBy,by:r.verBy||'',at:r.verAt||0,open:false}))
+        .concat(op.map(t=>{const u=String(t.st).toUpperCase();return{id:'open|'+t.i,name:nmW(t.w),wid:t.w,open:true,verified:false,by:'',st:u==='PAUSED'?'Paused':(['ACTIVE','IN_PROGRESS'].includes(u)||t.pr)?'In progress':'Assigned'}}));
+      const need=ports.filter(p=>!p.verified&&!p.open).length,nOpen=ports.filter(p=>p.open).length;
+      out.push(Object.assign({key:'g|'+k,tab:'multi',pending:need>0,state:need?'toverify':'working',group:true,ports,need,nOpen,done:ports.filter(p=>p.verified).length,total:ports.length,
         workers:ports.map(p=>p.name),whenMs:Math.max(...rows.map(r=>num(r.end))),old:false,item:{min:Math.max(...rows.map(r=>num(r.min))),notes:'',qty:''},multi:true,pendIds:pend.map(r=>r.id)},base));
       return}
     rows.forEach(r=>{
@@ -1618,7 +1630,7 @@ function allRows(){
       else if(!isReq)out.push(Object.assign({key:r.id,tab:'single',pending:true,state:'toverify',workers:[r.worker],whenMs:num(r.end),old:false,item:r,multi:false},base));
     })});
   return out}
-function tabRows(){const a=allRows();return{required:reqRows().filter(q=>!a.some(r=>r.group&&r.bed===q.bed&&r.act===q.act)),multi:a.filter(r=>r.tab==='multi'),single:a.filter(r=>r.tab==='single'),history:a.filter(r=>!r.pending),all:a}}
+function tabRows(){const a=allRows();return{required:reqRows().filter(q=>!a.some(r=>r.group&&r.bed===q.bed&&r.act===q.act)),multi:a.filter(r=>r.tab==='multi'),single:a.filter(r=>r.tab==='single'),history:a.filter(r=>!r.pending&&r.state==='verified'),all:a}}
 function filt(rows){const q=MR.q.trim().toLowerCase(),f=MR.dFrom?new Date(MR.dFrom+'T00:00:00').getTime():0,t=MR.dTo?new Date(MR.dTo+'T23:59:59.999').getTime():0;
   const inDate=r=>(!f&&!t)||(r.pending&&!r.whenMs)||(r.whenMs&&(!f||r.whenMs>=f)&&(!t||r.whenMs<=t));
   return rows.filter(r=>(!MR.fBay||r.bay===MR.fBay)&&(!MR.fGrp||r.grp===MR.fGrp)&&(!MR.fWorker||r.workers.indexOf(MR.fWorker)>=0)
@@ -1635,17 +1647,17 @@ const waitingN=rows=>rows.filter(r=>r.pending&&(r.tab!=='required'||r.can)).leng
 /* ---- row pieces ---- */
 function statusChip(r){const st=(c,i,t)=>`<span class="rb-st ${c}">${ico(i)}<span>${t}</span></span>`;
   if(r.state==='open'){const L=MR_LABEL[r.openSt]||[r.openSt,'info'];return st(L[1],'clock',esc(L[0]).replace(', ',',<br>'))}
-  const attn=r.group&&r.total>0&&r.need===r.total;
-  return({ready:st('warn','clock','Ready to<br>verify'),waiting:st(attn?'warn':'info','clock','Waiting<br>for checks'),toverify:st('warn','clock','To verify'),verified:st('ok','checkc','Verified')})[r.state]||''}
+  return({toverify:st('warn','clock','To verify'),working:st('info','clock','Others<br>working'),verified:st('ok','checkc','Verified')})[r.state]||''}
 function bodyCell(r){
-  if(r.group){const prog=`${r.done} of ${r.total} checked${r.need?` <span class="rb-need">\u00b7</span> <b class="rb-need">${r.need} need${r.need===1?'s':''} your check</b>`:''}`;
-    return `<div class="rb-who">${esc(r.workers.join(', '))}</div><div class="rb-prog">${ico('checkc')}<span>${prog}</span><button class="rb-link" data-mr="open" data-k="${esc(r.key)}">${MR.open[r.key]?'Hide portions \u25B4':'Check portions \u25BE'}</button></div>`}
+  if(r.group){const prog=`${r.done} of ${r.total} verified${r.need?` <span class="rb-need">\u00b7</span> <b class="rb-need">${r.need} need${r.need===1?'s':''} your verification</b>`:''}${r.nOpen?` <span class="rb-need">\u00b7</span> ${r.nOpen} still working`:''}`;
+    return `<div class="rb-who">${esc(r.workers.join(', '))}</div><div class="rb-prog">${ico('checkc')}<span>${prog}</span><button class="rb-link" data-mr="open" data-k="${esc(r.key)}">${MR.open[r.key]?'Hide portions \u25B4':'Verify portions \u25BE'}</button></div>`}
   const x=r.item||{},bits=[];if(x.qty)bits.push(x.qty);if(x.notes)bits.push(x.notes);
   const fin=r.state==='toverify'&&x.end?`<div class="rb-who">Finished ${esc(when(x.end))}</div>`:r.state==='open'?`<div class="rb-who">${r.workers.length?esc(r.workers[0]):'No worker yet'}</div>`:'';
   return fin+(bits.length?`<div class="rb-sub" title="${esc(bits.join(' \u00b7 '))}">${esc(bits.join(' \u00b7 '))}</div>`:'')}
 function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';return esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')}
 function actCell(r){
   if(r.tab==='required'){return r.state==='verified'?`Verified${r.by?' by '+esc(r.by):''}`:r.can?'<span class="rb-sub">Tick the box, then Verify selected</span>':''}
+  if(r.group&&!r.pending)return'<span class="rb-sub">Verified so far. Waiting for the other workers to finish.</span>';
   if(r.pending)return`<button class="rb-review ${MR.focus===r.key?'on':''}" data-mr="focus" data-k="${esc(r.key)}" aria-pressed="${MR.focus===r.key}">${ico('check')}<span>Review</span></button>`;
   const x=r.item||{};
   if(x.pcBy&&x.pcBy!==x.verBy)return`Verified by ${esc(x.verBy)} (${esc(when(x.verAt))})<div class="rb-sub">Checked by ${esc(x.pcBy)} (${esc(when(x.pcAt))})</div>`;
@@ -1655,31 +1667,31 @@ function locCell(r,prev){const rep=!!(prev&&r.bed&&prev.bed===r.bed&&prev.cohort
 function trRow(r,prev){
   const c=color(r.grp||r.act),cls=`${r.pending?'pending':'done'} ${r.state}${MR.focus===r.key?' focus':''}`;
   const pick=(r.tab==='required'&&r.can)||(r.tab==='single'&&r.pending);
-  const sid=r.tab==='required'?r.logId:r.key;
+  const sid=r.key;
   const sel=pick?`<input type="checkbox" data-mr="sel" data-k="${esc(sid)}" ${MR.sel.has(sid)?'checked':''} aria-label="Select for verification">`:'';
   let detail='';
-  if(r.group&&MR.open[r.key])detail=`<tr class="det" style="--rbc:${c}"><td colspan="5">${r.ports.map(p=>`<div class="row sp" style="padding:3px 0"><span><b>${esc(p.name)}</b> <span class="mu">${p.min?esc(p.min)+' min \u00b7 ':''}finished ${esc(when(p.end))}</span></span><span class="rb-chip ${p.checked?'':'warn'}">${p.checked?(p.verified?'Verified':'Checked')+(p.by?' by '+esc(p.by):''):'Needs your check'}</span></div>`).join('')}</td></tr>`;
+  if(r.group&&MR.open[r.key])detail=`<tr class="det" style="--rbc:${c}"><td colspan="5">${r.ports.map(p=>`<div class="row sp" style="padding:3px 0"><span><b>${esc(p.name)}</b> <span class="mu">${p.open?esc(p.st):(p.min?esc(p.min)+' min \u00b7 ':'')+'finished '+esc(when(p.end))}</span></span><span class="row">${p.open?'<span class="rb-chip">Still working</span>':p.verified?`<span class="rb-chip">Verified${p.by?' by '+esc(p.by):''}</span>`:`<span class="rb-chip warn">Needs your verification</span><button class="rb-mini" data-mr="pone" data-k="${esc(r.key)}" data-i="${esc(p.id)}">Verify</button>`}</span></div>`).join('')}</td></tr>`;
   return`<tr class="h ${cls}" style="--rbc:${c}"><td class="stc" rowspan="2">${statusChip(r)}</td><td colspan="4"><div class="rb-actrow">${sel}<span class="rb-dot"></span><b>${actHtml(actLabelId(r.act))}</b>${r.bed?`<span class="rb-bed">${esc(r.bed)}</span>`:''}${durBadge(r.group?{min:r.item.min}:r.item)}</div></td></tr>
   <tr class="b ${cls}" style="--rbc:${c}"><td class="w">${bodyCell(r)}</td>${locCell(r,prev)}<td class="w">${workerCell(r)}</td><td class="w">${actCell(r)}</td></tr>${detail}`}
 function th(k,l){return`<th data-mr="sort" data-k="${k}" title="Sort">${l}${MR.sortK===k?(MR.sortDir>0?' \u25B2':' \u25BC'):''}</th>`}
 
 /* ---- right-hand review panel ---- */
-function awaiting(r){return r.ports.filter(p=>!p.checked)}
+function awaiting(r){return r.ports.filter(p=>!p.verified&&!p.open)}
 function side(rows){const r=MR.focus&&rows.find(z=>z.key===MR.focus);if(!r||!r.pending||r.tab==='required')return'';
   const x=r.item||{},F=(i,l,v)=>`<div class="rbs-f"><span class="rbs-l">${ico(i)}${l}</span><b>${v||'\u2014'}</b></div>`;
   const wk=r.workers.length>2?r.workers.length+' workers':r.workers.join(', '),lbl=actLabelId(r.act).replace(/:\s*/,' \u2013 ');
   const cb=on=>`<span class="rbs-cb ${on?'on':''}">${on?ico('check'):''}</span>`;
   let badge,req,note,go;
-  if(r.group){const aw=awaiting(r),sel=MR.pc[r.key]||{},nSel=aw.filter(p=>sel[p.id]).length,allOn=aw.length>0&&nSel===aw.length,ready=r.state==='ready';
-    badge=ready?'<span class="rbs-badge ok">Ready</span>':'<span class="rbs-badge">Pending</span>';
-    req=r.ports.map(p=>{if(!p.checked){const on=!!sel[p.id];
-        return`<div class="rbs-req pick ${on?'sel':''}" role="checkbox" aria-checked="${on}" tabindex="0" data-mr="pctog" data-k="${esc(r.key)}" data-i="${esc(p.id)}"><span class="rbs-cb tap ${on?'on':''}">${on?ico('check'):''}</span><span>Check portion: ${esc(p.name)}</span><em>${p.min?esc(p.min)+' min':''}</em></div>`}
-      return`<div class="rbs-req">${cb(true)}<span>Check portion: ${esc(p.name)}</span><em>${p.verified?'Verified':'Checked'}</em></div>`}).join('')
-      +`<div class="rbs-req ${ready?'':'off'}"><span class="rbs-cb auto"></span><span>Verify the activity</span><em>${ready?'Use Approve below':'Unlocks once every portion is checked'}</em></div>`;
+  if(r.group){const aw=awaiting(r),sel=MR.pc[r.key]||{},nSel=aw.filter(p=>sel[p.id]).length,allOn=aw.length>0&&nSel===aw.length;
+    badge='<span class="rbs-badge">Pending</span>';
+    req=r.ports.map(p=>{
+      if(p.open)return`<div class="rbs-req off"><span class="rbs-cb auto"></span><span>${esc(p.name)}</span><em>${esc(p.st)}</em></div>`;
+      if(p.verified)return`<div class="rbs-req">${cb(true)}<span>Verified: ${esc(p.name)}</span><em>${p.by?'by '+esc(p.by):''}</em></div>`;
+      const on=!!sel[p.id];
+      return`<div class="rbs-req pick ${on?'sel':''}" role="checkbox" aria-checked="${on}" tabindex="0" data-mr="pctog" data-k="${esc(r.key)}" data-i="${esc(p.id)}"><span class="rbs-cb tap ${on?'on':''}">${on?ico('check'):''}</span><span>Verify portion: ${esc(p.name)}</span><em>${p.min?esc(p.min)+' min':''}</em></div>`}).join('');
     if(aw.length>1)req=`<div class="rbs-selbar"><button class="rb-link" data-mr="pcall" data-k="${esc(r.key)}">${allOn?'Clear selection':'Select all ('+aw.length+')'}</button></div>`+req;
-    note=ready?'Every portion is checked. Approve to verify this activity once. It does not release the bed.':'Tick the workers whose portions you have reviewed (or Select all), then press Check selected. Approve unlocks once every portion is checked.';
-    go=aw.length?`<button class="rbs-go" data-mr="pcgo" data-k="${esc(r.key)}" ${nSel&&!MR.busy?'':'disabled'}>${ico('check')}${allOn?'Check all':'Check selected'}${nSel?' ('+nSel+')':''}</button>`
-      :`<button class="rbs-go" data-mr="approve" data-k="${esc(r.key)}" ${ready&&!MR.busy?'':'disabled'}>${ico('check')}Approve</button>`;
+    note='Tick the portions you have reviewed (or Select all), then press Verify selected. Each worker is verified on their own: workers still working keep their sessions, and you verify them when they finish. It does not release the bed.';
+    go=`<button class="rbs-go" data-mr="pcgo" data-k="${esc(r.key)}" ${nSel&&!MR.busy?'':'disabled'}>${ico('check')}${allOn?'Verify all':'Verify selected'}${nSel?' ('+nSel+')':''}</button>`;
   }else{badge='<span class="rbs-badge">Pending</span>';
     const on=MR.sel.has(r.key);
     req=`<div class="rbs-req pick ${on?'sel':''}" role="checkbox" aria-checked="${on}" tabindex="0" data-mr="seltog" data-k="${esc(r.key)}"><span class="rbs-cb ${on?'on':''}">${on?ico('check'):''}</span><span>Verify this work</span></div>`;
@@ -1706,7 +1718,7 @@ function filterBar(all){
     <label class="mu" style="margin-left:6px">From <input type="date" class="rb-in" style="min-width:0;padding:4px 6px" value="${esc(MR.dFrom)}" data-mr="df"></label>
     <label class="mu">To <input type="date" class="rb-in" style="min-width:0;padding:4px 6px" value="${esc(MR.dTo)}" data-mr="dt"></label></span></div></div>`}
 function bulk(v){const rows=v.f.filter(r=>(r.tab==='required'&&r.can)||(r.tab==='single'&&r.pending));if(!rows.length)return'';
-  const ids=rows.map(r=>r.tab==='required'?r.logId:r.key),n=ids.filter(i=>MR.sel.has(i)).length;
+  const ids=rows.map(r=>r.key),n=ids.filter(i=>MR.sel.has(i)).length;
   return`<div class="rb-bulk"><span class="mu">${rows.length} waiting for verification \u00b7 ${n} selected</span><button class="rb-mini" data-mr="all">Select this page</button><button class="rb-mini" data-mr="clear">Clear</button>
     <button class="rbs-go" style="padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer" data-mr="apply" ${n&&!MR.busy?'':'disabled'}>Verify selected${n?' ('+n+')':''}</button>
     <button class="rbs-close" style="padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer" data-mr="applyall" ${MR.busy?'disabled':''}>Verify all (${rows.length})</button></div>`}
@@ -1717,12 +1729,12 @@ function draw(){
   const keep=mrbox.scrollTop,T=tabRows(),n=t=>waitingN(T[t]),total=n('required')+n('multi')+n('single'),v=view(MR.tab,T);
   const cnt={required:n('required'),multi:n('multi'),single:n('single'),history:T.history.length};
   const policy={required:'The required gate steps on each bed (the steps that unlock planting or release). Verify them here or on the bed.',
-    multi:"Work done by two or more workers on the same bed and activity. Check each worker's portion, then approve the activity once every portion is checked.",
+    multi:"Work done by two or more workers on the same bed and activity. Verify each worker's portion on its own as soon as they finish. Workers still working keep their sessions and are verified when they finish.",
     single:'Work done by one worker. Verifying is logged with your name and the time.',history:'Everything verified in the last 30 days, newest first.'}[MR.tab];
-  const subtitle={required:'Verify the steps that unlock each bed',multi:'Review and approve multi-worker activities',single:'Verify single-worker work and maintenance',history:'Everything verified, newest first'}[MR.tab];
+  const subtitle={required:'Verify the steps that unlock each bed',multi:'Verify each worker\u2019s portion of shared activities',single:'Verify single-worker work and maintenance',history:'Everything verified, newest first'}[MR.tab];
   const scope=(MR.tab==='history'||MR.tab==='required')?policy:(MR.dFrom||MR.dTo?'Showing the dates you picked.':'Showing what is waiting plus work checked in the last '+ACTIVE_DAYS+' days.')+(MR.fBay?' Bay: '+bayLabel(MR.fBay)+'.':'');
   const empty=v.all.length?'No items match the filters. <button class="rb-mini" data-mr="reset">Clear filters</button>'
-    :{required:'No required steps on any bed right now.',multi:'No multi-worker activities need review.',single:'Nothing waiting. Single-worker work from the last '+ACTIVE_DAYS+' days appears here.',history:'No verified work in the last 30 days.'}[MR.tab];
+    :{required:'No required steps on any bed right now.',multi:'No multi-worker activities need verification.',single:'Nothing waiting. Single-worker work from the last '+ACTIVE_DAYS+' days appears here.',history:'No verified work in the last 30 days.'}[MR.tab];
   const table=v.f.length?`<div class="rb-wrap"><table class="rb-tbl"><thead><tr>${th('status','Status')}${th('activity','Activity')}${th('bed','Location &amp; Cohort')}${th('worker','Worker')}${th('when','Manager action \u00b7 time')}</tr></thead><tbody>${v.rows.map((r,i)=>trRow(r,v.rows[i-1])).join('')}</tbody></table></div>${pager(v)}`:`<div class="mu" style="padding:10px 0">${empty}</div>`;
   const sp=(MR.tab==='multi'||MR.tab==='single')?side(T[MR.tab]):'';
   mrbox.innerHTML=`<div class="rbx-head"><div><div class="rbx-title">Manager Review Board</div><div class="rbx-sub">${esc(subtitle)}</div></div>
@@ -1743,8 +1755,8 @@ async function run(fn,busyMsg){MR.busy=true;MR.msg=busyMsg;draw();
   try{const m=await fn();MR.msg=m||''}catch(x){MR.msg=x.message}
   finally{try{await load()}catch(e){}MR.busy=false;draw()}}
 function selectedIds(all){const T=tabRows();
-  if(MR.tab==='required'){const w=T.required.filter(r=>r.can).map(r=>r.logId);return all?w:w.filter(x=>MR.sel.has(x))}
-  const w=T.single.filter(r=>r.pending&&r.item).map(r=>r.item.id);return all?w:T.single.filter(r=>r.pending&&MR.sel.has(r.key)).map(r=>r.item.id)}
+  if(MR.tab==='required'){const w=T.required.filter(r=>r.can&&(all||MR.sel.has(r.key)));return[].concat(...w.map(r=>r.pendIds))}
+  const w=T.single.filter(r=>r.pending&&r.item&&(all||MR.sel.has(r.key)));return w.map(r=>r.item.id)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mrev]');if(!b)return;
   if(IS_DEMO)return toast('Manager review needs the connected workbook');
   if(!canGen())return toast('Manager review is for the Manager role');
@@ -1763,13 +1775,12 @@ mrbox.addEventListener('click',async e=>{const t=e.target.closest('[data-mr]');i
   if(a==='pg'){MR.page[MR.tab]=Math.max(0,(MR.page[MR.tab]||0)+Number(t.dataset.d));draw();return}
   if(a==='pctog'){const m=MR.pc[k]=MR.pc[k]||{};m[t.dataset.i]?delete m[t.dataset.i]:m[t.dataset.i]=true;draw();return}
   if(a==='pcall'){const r=findRow(k);if(!r)return;const aw=awaiting(r),on=aw.length&&aw.every(p=>(MR.pc[k]||{})[p.id]);MR.pc[k]={};if(!on)aw.forEach(p=>{MR.pc[k][p.id]=true});draw();return}
-  if(a==='all'){const T=tabRows(),v=view(MR.tab,T);v.rows.forEach(r=>{if(r.tab==='required'&&r.can)MR.sel.add(r.logId);else if(r.tab==='single'&&r.pending)MR.sel.add(r.key)});draw();return}
+  if(a==='all'){const T=tabRows(),v=view(MR.tab,T);v.rows.forEach(r=>{if((r.tab==='required'&&r.can)||(r.tab==='single'&&r.pending))MR.sel.add(r.key)});draw();return}
   if(a==='clear'){MR.sel.clear();draw();return}
   if(a==='pcgo'){const r=findRow(k);if(!r)return;const sel=MR.pc[k]||{},ids=awaiting(r).filter(p=>sel[p.id]).map(p=>p.id);if(!ids.length)return;
-    await run(async()=>{await api('checkPortion',{ids});delete MR.pc[k];return'Checked '+ids.length+' portion'+(ids.length>1?'s':'')+'.'},'Checking '+ids.length+'\u2026');return}
-  if(a==='approve'){const r=findRow(k);if(!r||r.state!=='ready')return;
-    if(!confirm('Verify '+r.act+' on '+r.bed+'?\n\nEvery worker portion is checked. This is logged with your name and the time. It does not release the bed.'))return;
-    await run(async()=>{await api('verifyWork',{ids:r.pendIds});MR.focus='';return'Verified '+r.act+' on '+r.bed+'.'},'Verifying\u2026');return}
+    await run(async()=>{await api('verifyWork',{ids});delete MR.pc[k];return'Verified '+ids.length+' portion'+(ids.length>1?'s':'')+'.'},'Verifying '+ids.length+'\u2026');return}
+  if(a==='pone'){const id=t.dataset.i;if(!id)return;
+    await run(async()=>{await api('verifyWork',{ids:[id]});if(MR.pc[k])delete MR.pc[k][id];return'Portion verified.'},'Verifying\u2026');return}
   if(a==='verone'){const r=findRow(k);if(!r||!r.item)return;
     await run(async()=>{await api('verifyWork',{ids:[r.item.id]});MR.sel.delete(k);MR.focus='';return'Verified.'},'Verifying\u2026');return}
   if(a==='apply'||a==='applyall'){const ids=selectedIds(a==='applyall');if(!ids.length){MR.msg='Select the work to verify first';draw();return}

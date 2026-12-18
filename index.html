@@ -134,6 +134,7 @@ nav .dd:not(:has(.ddm button:not([style*="display: none"]))){display:none}
 .inf-chip{display:inline-block;border:1px solid var(--ac);color:var(--ac);border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700}
 .inf-beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;margin-top:6px}
 .inf-bed{display:flex;align-items:center;gap:5px;border:1px solid var(--ln);border-radius:6px;padding:3px 6px;font-size:11px;min-width:0}
+.inf-bed{cursor:pointer}.inf-bed:hover,.inf-bed:focus-visible{border-color:var(--ac);background:#0000000a;outline:none}
 .inf-bed i{width:10px;height:10px;border-radius:3px;flex:none;border:1px solid #0003}
 .inf-bed span{color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .inf-bed em{font-style:normal;font-size:9.5px;font-weight:700;color:var(--ac);margin-left:auto}
@@ -207,7 +208,8 @@ function toast(m){const t=document.createElement('div');t.className='toast';t.te
 function mrWaiting(){try{if(typeof tabRows!='function'||S.needLogin||!S.user)return 0;const T=tabRows();return T.required.filter(r=>r.can).length+T.multi.filter(r=>r.pending).length+T.single.filter(r=>r.pending).length}catch(e){return 0}}
 function drawAlarm(){const n=mrWaiting(),b=el('mrban'),nv=el('mrnav');if(nv)nv.textContent='Manager review'+(n?' ('+n+')':'');if(!b)return;
 b.innerHTML=n?`<div role="alert" style="background:#B3261E;color:#fff;padding:10px 14px;margin:0 0 8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b>${n} item${n>1?'s are':' is'} waiting in Manager review (checks and verifications awaiting your attention).</b><button class="btn" data-mrev="1" style="background:#fff;color:#B3261E">Open Manager review</button></div>`:''}
-function drawTop(){drawAlarm();el('bview').innerHTML=[['infra','Infrastructure'],['daily','Daily Board']].map(([k,l])=>`<button class="chip ${S.board==k?'on':''}" onclick="S.board='${k}';all()">${l}</button>`).join('');el('net').innerHTML=S.net=='demo'?'Demo mode (no web app URL)':S.net=='wait'?'Connecting...':S.net=='online'?`<span class="dot" style="background:#66bb6a"></span>Connected${S.upd?' - updated '+S.upd:''}`:`<span class="dot" style="background:#ef5350"></span>Not connected${S.err?': '+esc(S.err):''}`;
+function setBoard(k){S.board=k;const errs=[];[drawTop,drawMap,side,drawGenView].forEach(f=>{try{f()}catch(e){errs.push(f.name+': '+e.message);console.error(e)}});if(errs.length)toast('Board error - '+errs[0])}
+function drawTop(){drawAlarm();el('bview').innerHTML=[['infra','Infrastructure'],['daily','Daily Board']].map(([k,l])=>`<button class="chip ${S.board==k?'on':''}" onclick="setBoard('${k}')">${l}</button>`).join('');el('net').innerHTML=S.net=='demo'?'Demo mode (no web app URL)':S.net=='wait'?'Connecting...':S.net=='online'?`<span class="dot" style="background:#66bb6a"></span>Connected${S.upd?' - updated '+S.upd:''}`:`<span class="dot" style="background:#ef5350"></span>Not connected${S.err?': '+esc(S.err):''}`;
 el('plb').style.display=canGen()?'':'none';el('opb').style.display=canGen()?'':'none';el('arb').style.display=canGen()&&!IS_DEMO?'':'none';['tmb','lhb'].forEach(x=>{const b=el(x);if(b)b.style.display=S.user&&!IS_DEMO?'':'none'});{const w=el('wlb');if(w)w.style.display=canWater()?'':'none'}el('lg').textContent=S.user?'Log out'+(S.user.name?' ('+S.user.name+')':''):'Log in';el('ov').style.display=S.needLogin?'flex':'none';
 el('tb').innerHTML=['ALL','OCCUPIED','PROPOSED','AVAILABLE','UNVERIFIED','POST_HARVEST','EXCEPTION'].map(f=>`<button class="chip ${S.filt==f?'on':''}" data-f="${f}">${f.replace('_',' ').toLowerCase()}</button>`).join('')+`<button class="btn" data-a="queue">Assignment queue (${P.length})</button><button class="btn" data-mrev="1">Manager review${mrWaiting()?' ('+mrWaiting()+')':''}</button><button class="btn" data-a="onemany" style="background:#d9791f">&#128100; One worker to many beds</button>`;
 el('vw').innerHTML=['stage','queue'].map(v=>`<button class="chip ${S.view==v?'on':''}" data-v="${v}">${v=='stage'?'Current stage':'Queue priority'}</button>`).join('');
@@ -230,7 +232,7 @@ function bedList(x){
   const permIds=x.perm.map(p=>p.split(' · ')[0]);
   const cell=b=>{const st=state(b.id),c=cohortOf(b.id),lab=c?c.crop:st=='PROPOSED'?'proposed':st=='UNVERIFIED'?'not verified':'available',
     dim=b.len&&b.wid?b.wid+' × '+b.len+' ft':x.bed;
-    return `<div class="inf-bed" title="${esc(b.id)} · ${esc(dim)} · ${esc(lab)}"><i style="background:${fill(b.id)}"></i><b>${esc(b.id.replace(/^GH-\d-/,''))}</b><span>${esc(lab)}</span>${permIds.includes(b.id)?'<em>permanent</em>':''}</div>`};
+    return `<div class="inf-bed" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="Open bed ${esc(b.id)}" title="${esc(b.id)} · ${esc(dim)} · ${esc(lab)} · click to open"><i style="background:${fill(b.id)}"></i><b>${esc(b.id.replace(/^GH-\d-/,''))}</b><span>${esc(lab)}</span>${permIds.includes(b.id)?'<em>permanent</em>':''}</div>`};
   return `<div class="inf-beds">${bs.map(cell).join('')}</div>`}
 function stationList(){
   if(STATIONS.length)return STATIONS.map(s=>`<div class="inf-m">• ${esc(s.name||s.id)} · ${s.wid&&s.len?esc(s.wid)+' × '+esc(s.len)+' ft':''} <span class="mu">(${esc(s.id)})</span></div>`).join('');
@@ -780,7 +782,7 @@ box.innerHTML=`<div class="row sp"><b style="font-size:16px">Season planning</b>
 <div id="gres">${g.res?genRes(g.res):''}</div>`;genStatus()}
 function drawGenView(){const o=el('ov2'),g=S.gen;o.style.display=g?'flex':'none';if(g&&g.render){g.render=false;drawGen();if(g.fresh){g.fresh=false;const x=el('g-year');if(x)x.focus()}}}
 document.addEventListener('click',async e=>{const pl0=el('pl');if(pl0)S.psc=pl0.scrollTop;const ov0=el('ovr');if(ov0)S.ovWhy=ov0.value;const t=e.target.closest('[data-a],[data-f],[data-v],[data-b],[data-t],[data-c]');if(!t)return;const D=t.dataset,b=S.sel,c=b&&cohortOf(b);
-if(D.f)S.filt=D.f;else if(D.v)S.view=D.v;else if(D.b){S.sel=D.b;S.queue=false;S.tab=notReady(D.b)?'Required':'Overview';S.multi=false;S.picked=[];S.extra=new Set();S.cat='ALL';S.ovSet=new Set();S.ovWhy='';if(S.oneWM){S.tab='Activity';S.multi=true}}else if(D.t){S.tab=D.t;S.multi=false}else if(D.c)S.cat=D.c;
+if(D.f)S.filt=D.f;else if(D.v)S.view=D.v;else if(D.b){S.board='daily';S.sel=D.b;S.queue=false;S.tab=notReady(D.b)?'Required':'Overview';S.multi=false;S.picked=[];S.extra=new Set();S.cat='ALL';S.ovSet=new Set();S.ovWhy='';if(S.oneWM){S.tab='Activity';S.multi=true}}else if(D.t){S.tab=D.t;S.multi=false}else if(D.c)S.cat=D.c;
 else try{if(WR.has(D.a)){if(S.busy)return;S.busy=true;if(t.tagName=='BUTTON'){t.dataset.txt=t.textContent;t.disabled=true;t.textContent='Working...'}}S.nxErr='';switch(D.a){case'close':S.sel=null;S.queue=false;S.oneWM=false;break;
 case'pone':{await api('verifyWork',{ids:[D.i]});toast('Portion verified');await load();break}
 case'pchk':{await api('verifyWork',{ids:[D.i]});toast('Portion verified');await load();break}

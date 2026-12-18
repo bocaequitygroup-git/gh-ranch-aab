@@ -135,6 +135,8 @@ nav .dd:not(:has(.ddm button:not([style*="display: none"]))){display:none}
 .inf-beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;margin-top:6px}
 .inf-bed{display:flex;align-items:center;gap:5px;border:1px solid var(--ln);border-radius:6px;padding:3px 6px;font-size:11px;min-width:0}
 .bt{display:flex;gap:4px}nav .bt button{background:transparent;font-weight:600;opacity:.75;border-bottom:2px solid transparent;border-radius:6px 6px 0 0}nav .bt button.on{background:#ffffff33;opacity:1;border-bottom-color:#fff}
+.inf-lane{font-size:11.5px;margin-top:4px}.inf-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--mu);border:1px dashed var(--ln);border-radius:8px;padding:6px 10px}.inf-key span b{color:var(--tx)}
+.inf-guard{font-size:11.5px;border-left:3px solid #C77700;padding:4px 8px;background:var(--pn);border-radius:4px}
 .inf-bed{cursor:pointer}.inf-bed:hover,.inf-bed:focus-visible{border-color:var(--ac);background:#0000000a;outline:none}
 .inf-bed i{width:10px;height:10px;border-radius:3px;flex:none;border:1px solid #0003}
 .inf-bed span{color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -221,12 +223,15 @@ const INFRA={
  footprint:'Main cultivation footprint 120 × 340 ft · 40,800 sq ft (~0.94 ac) · 26 active beds · 39,168 sq ft net (0.90 ac)',
  service:{name:'Service Header House',size:'40 × 120 ft · 4,800 sq ft',items:['Propagation wing · external systems','Hardening-off cooling zone · planned / ops','Walk-in cooler · 36°F (2.2°C) · 300 sq ft'],note:'Outside GH_BED_MASTER'},
  bays:[
-  {id:'GH-1',name:'Bay 1 · Cold Climate Zone',type:'Heated In-Ground Soil Row',beds:5,bed:'4 × 288 ft',sq:5760,climate:'50–60°F / 10–15°C · max ridge-venting',walk:'2.0 ft fixed walkways',perm:['GH-1-R01 · ASP-GH','GH-1-R02 · SP-GH']},
-  {id:'GH-2',name:'Bay 2 · Temperate Commercial Canopy',type:'Rolling Aluminum Bench',beds:8,bed:'6 × 288 ft',sq:13824,climate:'65–72°F / 18–22°C · 70% RH micro-mist',walk:'2.5 ft shifting aisle',perm:[]},
-  {id:'GH-3',name:'Bay 3 · Indigenous Specialty Canopy',type:'Rolling Aluminum Bench · overhead micro-misting',beds:8,bed:'6 × 288 ft',sq:13824,climate:'Micro-misting benches · verify BPP zone',walk:'2.5 ft shifting aisle',perm:['GH-3-B01 · BTL-GH','GH-3-B02 · UGW-GH','GH-3-B03 · UGW-GH']},
-  {id:'GH-4',name:'Bay 4 · Tropical High-Wire House',type:'Hanging Gutter Line',beds:5,bed:'4 × 288 ft',sq:5760,climate:'75–85°F / 24–29°C · 17:00 thermal blanket',walk:'2.0 ft fixed lift tracks',perm:['GH-4-G01 · PLN-GH, TY-GH / CAS-GH']}
+  {id:'GH-1',name:'Bay 1 · Cold Climate Zone',type:'Heated In-Ground Soil Row',beds:5,bed:'4 × 288 ft',sq:5760,climate:'50–60°F / 10–15°C · max ridge-venting',walk:'2.0 ft fixed walkways',perm:['GH-1-R01 · ASP-GH · Asparagus','GH-1-R02 · SP-GH · Sweet Potatoes'],lanes:'Root & tuber crops: Carrots, Beets, Turnips, Onions, Yams, Cassava'},
+  {id:'GH-2',name:'Bay 2 · Temperate Commercial Canopy',type:'Rolling Aluminum Bench',beds:8,bed:'6 × 288 ft',sq:13824,climate:'65–72°F / 18–22°C · 70% RH micro-mist',walk:'2.5 ft shifting aisle',perm:[],lanes:'Commercial leafy greens & cut-and-come-again greens: Lettuce, Spinach, Kale, Swiss Chard, Sukuma Wiki'},
+  {id:'GH-3',name:'Bay 3 · Indigenous Specialty Canopy',type:'Rolling Aluminum Bench · overhead micro-misting',beds:8,bed:'6 × 288 ft',sq:13824,climate:'Micro-misting benches · verify BPP zone',walk:'2.5 ft shifting aisle',perm:['GH-3-B01 · BTL-GH · Bitter Leaf','GH-3-B02 · UGW-GH · Ugwu','GH-3-B03 · UGW-GH · Ugwu'],lanes:'Indigenous & specialty ALVs: Amaranth, Mchicha, Cowpea / Brassica rotational slots as needed'},
+  {id:'GH-4',name:'Bay 4 · Tropical High-Wire House',type:'Hanging Gutter Line',beds:5,bed:'4 × 288 ft',sq:5760,climate:'75–85°F / 24–29°C · 17:00 thermal blanket',walk:'2.0 ft fixed lift tracks',perm:['GH-4-G01 · PLN-GH + TY-GH / CAS-GH · Plantains + intercrops'],lanes:'High-wire fruiting crops: Tomatoes, Bell Peppers, Chilies / Habaneros / Scotch Bonnets, Eggplants, Cucumbers'}
  ],
- bay5:{name:'Bay 5 · Packing House',status:'PLANNED',stations:['Intake & staging · 12 × 20 ft','Wet grading & wash line · 8 × 24 ft','Dry grading & pack line · 8 × 24 ft','Staging cooler · 42°F (5.6°C) · 15 × 20 ft','Delivery loading dock']}
+ codes:[['ASP-GH','Asparagus'],['SP-GH','Sweet Potatoes'],['BTL-GH','Bitter Leaf'],['UGW-GH','Ugwu'],['PLN-GH','Plantains'],['TY-GH','Tannia / Yautia (intercrop)'],['CAS-GH','Cassava (intercrop)']],
+ guard:'Routing guardrail: Bay 4 fruiting crops stay off the wet-wash line (S03 dry grading only, hot chilies processed last). Root and leafy crops route to S02.',
+ route:{S01:'All crops',S02:'Roots, leafy greens, wet ALVs',S03:'Vines, pods, brassicas, herbs, tubers',S04:'All packed orders',S05:'All packed orders'},
+ bay5:{name:'Bay 5 · Packing House',status:'PLANNED',stations:['Intake & staging · 12 × 20 ft → All crops','Wet grading & wash line · 8 × 24 ft → Roots, leafy greens, wet ALVs','Dry grading & pack line · 8 × 24 ft → Vines, pods, brassicas, herbs, tubers','Staging cooler · 42°F (5.6°C) · 15 × 20 ft → All packed orders','Delivery loading dock → All packed orders']}
 };
 function bedList(x){
   const bs=BEDS.filter(b=>b.bay===x.id); if(!bs.length)return '';
@@ -236,18 +241,21 @@ function bedList(x){
     return `<div class="inf-bed" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="Open bed ${esc(b.id)}" title="${esc(b.id)} · ${esc(dim)} · ${esc(lab)} · click to open"><i style="background:${fill(b.id)}"></i><b>${esc(b.id.replace(/^GH-\d-/,''))}</b><span>${esc(lab)}</span>${permIds.includes(b.id)?'<em>permanent</em>':''}</div>`};
   return `<div class="inf-beds">${bs.map(cell).join('')}</div>`}
 function stationList(){
-  if(STATIONS.length)return STATIONS.map(s=>`<div class="inf-m">• ${esc(s.name||s.id)} · ${s.wid&&s.len?esc(s.wid)+' × '+esc(s.len)+' ft':''} <span class="mu">(${esc(s.id)})</span></div>`).join('');
+  if(STATIONS.length)return STATIONS.map(s=>`<div class="inf-m">• ${esc(s.name||s.id)} · ${s.wid&&s.len?esc(s.wid)+' × '+esc(s.len)+' ft':''} <span class="mu">(${esc(s.id)})</span>${INFRA.route[(/S0\d/.exec(s.id)||[''])[0]]?' → '+esc(INFRA.route[/S0\d/.exec(s.id)[0]]):''}</div>`).join('');
   return INFRA.bay5.stations.map(i=>`<div class="inf-m">• ${esc(i)}</div>`).join('')}
 function infraHtml(){
   const inUse=id=>BEDS.filter(b=>b.bay===id&&cohortOf(b.id)).length;
   const bay=x=>`<div class="inf-bay"><div class="inf-h"><b>${esc(x.name)}</b><span class="inf-use">${inUse(x.id)} of ${x.beds} in use</span></div>
     <div class="inf-t">${esc(x.type)}</div><div class="inf-m">${esc(x.climate)}</div><div class="inf-m">${x.beds} beds · ${esc(x.bed)} · ${x.sq.toLocaleString('en-US')} sq ft · ${esc(x.walk)}</div>
+    <div class="inf-lane"><b>Crop lanes:</b> ${esc(x.lanes)}</div>
     ${bedList(x)}
     ${x.perm.length?`<div class="inf-perm">${x.perm.map(p=>`<span class="inf-chip">Permanent · ${esc(p)}</span>`).join('')}</div>`:'<div class="inf-m">All rotational beds</div>'}</div>`;
   const sv=INFRA.service, b5=INFRA.bay5;
   return `<div class="inf-wrap">
     <div class="inf-side dash"><b>${esc(sv.name)}</b><div class="inf-m">${esc(sv.size)}</div>${sv.items.map(i=>`<div class="inf-m">• ${esc(i)}</div>`).join('')}<div class="inf-m" style="margin-top:4px">${esc(sv.note)}</div></div>
-    <div class="inf-main"><div class="inf-fp">${esc(INFRA.footprint)}</div><div class="inf-grid">${INFRA.bays.map(bay).join('')}</div></div>
+    <div class="inf-main"><div class="inf-fp">${esc(INFRA.footprint)}</div><div class="inf-grid">${INFRA.bays.map(bay).join('')}</div>
+      <div class="inf-key"><b>Code key:</b> ${INFRA.codes.map(c=>`<span><b>${esc(c[0])}</b> ${esc(c[1])}</span>`).join('')}</div>
+      <div class="inf-guard">${esc(INFRA.guard)}</div></div>
     <div class="inf-side dash"><b>${esc(b5.name)}</b><span class="inf-chip planned">${esc(b5.status)}</span><div style="margin-top:6px">${stationList()}</div><div class="inf-m" style="margin-top:4px">Not selectable as a growing bed</div></div>
   </div>`;
 }

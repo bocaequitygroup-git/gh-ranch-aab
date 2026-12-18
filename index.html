@@ -608,7 +608,7 @@ const seg=`<div class="aw-seg"><button data-a="awv" data-i="activity" class="${v
    finished-but-unverified portion whenever it was dispatched a calendar day earlier than a co-worker's still-open
    task on the same activity (e.g. Jon finished Dec 17 while Lisa's still-open task was dispatched Dec 18) — the work
    is still outstanding and still needs a manager's verification either way, so it should never be hidden here. */
-const nrm=s=>String(s==null?'':s).toLowerCase().replace(/^\s*act[^:]*:\s*/,'').replace(/\s+/g,' ').trim();const RVb=(window.REVIEW||[]).filter(r=>r.bed==b);const finished=(a,L)=>RVb.filter(r=>nrm(r.act)==nrm(a)&&!r.verBy).sort((x,y)=>(x.end||0)-(y.end||0));
+const nrm=s=>String(s==null?'':s).toLowerCase().replace(/^\s*act[^:]*:\s*/,'').replace(/\s+/g,' ').trim();const RVb=(window.REVIEW||[]).filter(r=>r.bed==b);const finished=(a,L)=>{const gs=((GATES[b]||{}).steps)||[],gr=gs.find(x=>nrm(x.act)==nrm(a));return gr&&Array.isArray(gr.portions)?gr.portions.filter(p=>!p.verified&&p.logId).map(p=>({id:p.logId,worker:p.worker,end:p.end,verBy:''})):[]};
 let body;
 if(!T.length)body='<p class="mu">No task is assigned or running on this bed.</p>';
 else if(view=='activity'){const g={};T.forEach(t=>(g[t.act]=g[t.act]||[]).push(t));

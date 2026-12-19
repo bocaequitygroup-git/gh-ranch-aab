@@ -54,6 +54,9 @@ select,input{border:1px solid var(--ln);background:var(--pn);border-radius:6px;p
 .cpg{padding:8px 14px 3px;font-size:12px;font-weight:700;color:var(--mu);background:var(--bg);position:sticky;top:0}
 .cpi{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-left:3px solid transparent;border-bottom:1px solid var(--ln);background:none;padding:9px 14px;cursor:pointer}
 .cpi:hover{background:var(--av)}.cpi.on{background:var(--av);border-left-color:var(--ac);font-weight:600}
+.cpf{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;padding:0 10px 6px}
+.cpf label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mu)}.cpf select{width:100%;min-width:0}
+.cpn{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 10px 8px;border-bottom:1px solid var(--ln);font-size:12px}
 .cpd{overflow:auto;padding:14px 20px 24px}
 .cpe{display:grid;place-items:center;height:100%;text-align:center;color:var(--mu);padding:20px}
 .cpback{display:none}
@@ -1116,11 +1119,24 @@ return [
 {h:'How the ranch operates it',rows:[R('Storage class',t(v.storage),'storage','s'),R('Irrigation profile',t(v.irrId),'irrId','s'),R('High-tunnel eligible',v.htElig?'Yes':'No'),R('Fruiting stage irrigation',t(v.irrStage),'irrStage','s'),R('Heat-stress rule',t(v.heatRule),'heatRule','s'),R('Note',t(v.irrNote),'irrNote','s')]},
 {h:'Greenhouse growing notes',rows:[R('Microclimate zone',t(v.zone)),R('Optimal sowing window',t(v.sowWin)),R('Target soil temperature',t(v.soilTemp)),R('Estimated harvest window',t(v.estHarvest)),R('Horticultural notes',t(v.hortNotes))]}]}
 function cpRow(r,edit,v){let val=r.f;if(edit){const ip=(k,n)=>`<input data-cp="${k}" type="${n?'number':'text'}" ${n?'min="0"':''} value="${esc(v[k]==null?'':v[k])}" style="${n?'width:80px':'width:100%'}">`;if(r.pair)val=ip(r.pair[0],1)+' to '+ip(r.pair[1],1)+' days';else if(r.key)val=ip(r.key,r.kind=='n')+(r.kind=='n'?' days':'')}return `<div class="cpr"><span class="mu">${r.l}</span><span>${val}</span></div>`}
-function cpListHtml(){const c=S.cp,q=(c.q||'').trim().toLowerCase(),cur=c.v&&c.v.id;
-const L=c.list.filter(x=>!q||(x.name+' '+x.id+' '+(x.cat||'')).toLowerCase().includes(q)).sort((x,y)=>(x.cat||'Other').localeCompare(y.cat||'Other')||x.name.localeCompare(y.name));
-if(!L.length)return '<p class="mu" style="padding:10px 14px">'+(c.list.length?'No crops match your search.':'Loading crops...')+'</p>';
+const CPD=[['','Any time'],['7','Past 7 days'],['30','Past 30 days'],['90','Past 90 days'],['old','More than 90 days ago'],['never','Never']];
+const cpPm=p=>p?({DIRECT_SEED:'Direct seed',TRANSPLANT:'Transplant'}[p]||p.replace(/_/g,' ').toLowerCase().replace(/^./,c=>c.toUpperCase())):'';
+const cpFd=t=>t?t.slice(5,7)+'/'+t.slice(8,10)+'/'+t.slice(0,4):'never';
+const cpDateOk=(t,f)=>{if(!f)return true;const a=t?Math.round((Date.parse(d(0))-Date.parse(t))/864e5):null;if(f=='never')return a==null;if(a==null)return false;return f=='old'?a>90:a<=+f};
+const cpBay=(c,id)=>(c.bays&&c.bays[id])||id;
+function cpFiltered(){const c=S.cp,q=(c.q||'').trim().toLowerCase(),f=c.f||{};
+return c.list.filter(x=>(!q||(x.name+' '+x.id+' '+(x.cat||'')).toLowerCase().includes(q))&&(!f.pm||x.pm==f.pm)&&(!f.loc||(f.loc=='none'?!(x.bays||[]).length:(x.bays||[]).includes(f.loc)))&&cpDateOk(x.lh,f.lh)&&cpDateOk(x.lp,f.lp))}
+function cpFiltersHtml(){const c=S.cp,f=c.f||{},sel=(k,lbl,opts)=>`<label>${lbl}<select data-cpf="${k}" aria-label="${lbl}">${opts.map(o=>`<option value="${esc(o[0])}" ${f[k]==o[0]?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`,
+pms=[...new Set(c.list.map(x=>x.pm).filter(Boolean))].sort(),bays=[...new Set(c.list.flatMap(x=>x.bays||[]))].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
+return sel('pm','Planting method',[['','All'],...pms.map(p=>[p,cpPm(p)])])+sel('loc','Location (bay)',[['','All'],...bays.map(b=>[b,cpBay(c,b)]),['none','Not assigned to a bay']])+sel('lh','Last harvested',CPD)+sel('lp','Last planted',CPD)}
+function cpCountHtml(){const c=S.cp,n=cpFiltered().length,f=c.f||{},on=Object.keys(f).some(k=>f[k]);return `<span class="mu">${n} of ${c.list.length} crops</span>${on?'<button type="button" class="chip" data-a="cpclr">Clear filters</button>':''}`}
+function cpListHtml(){const c=S.cp,cur=c.v&&c.v.id,f=c.f||{},act=Object.keys(f).some(k=>f[k])||(c.q||'').trim();
+const L=cpFiltered().sort((x,y)=>(x.cat||'Other').localeCompare(y.cat||'Other')||x.name.localeCompare(y.name));
+if(!L.length)return '<p class="mu" style="padding:10px 14px">'+(c.list.length?(act?'No crops match your search and filters.':'No crops.'):'Loading crops...')+'</p>';
 let h='',last=null;L.forEach(x=>{const g=x.cat||'Other';if(g!==last){h+=`<div class="cpg">${esc(g)}</div>`;last=g}
-h+=`<button type="button" class="cpi${x.id==cur?' on':''}" data-a="cppick" data-id="${esc(x.id)}"${x.id==cur?' aria-current="true"':''}><span>${esc(x.name)}</span><span class="mu">${esc(x.id.replace(/-GH$/,''))}</span></button>`});return h}
+const sub=[cpPm(x.pm),'Planted '+cpFd(x.lp),'Harvested '+cpFd(x.lh)].filter(Boolean).join(' · ');
+h+=`<button type="button" class="cpi${x.id==cur?' on':''}" data-a="cppick" data-id="${esc(x.id)}"${x.id==cur?' aria-current="true"':''}><span>${esc(x.name)}<span class="mu" style="display:block;font-size:11px;font-weight:400">${esc(sub)}</span></span><span class="mu">${esc(x.id.replace(/-GH$/,''))}</span></button>`});return h}
+function cpRefresh(all){const i=el('cp-items'),n=el('cp-count');if(i)i.innerHTML=cpListHtml();if(n)n.innerHTML=cpCountHtml();if(all){const fl=el('cp-filters');if(fl)fl.innerHTML=cpFiltersHtml()}}
 function cpDetailHtml(){const c=S.cp,v=c.v;
 if(c.busy)return '<div class="cpe">Loading crop profile...</div>';
 if(!v)return '<div class="cpe">Select a crop from the list to open its profile.</div>';
@@ -1128,20 +1144,22 @@ return `<div class="row sp" style="align-items:flex-start"><div><button type="bu
 +cpSecs(v).map(s=>`<div class="cph">${s.h}</div>`+s.rows.map(r=>cpRow(r,c.edit,v)).join('')).join('')
 +'<p class="mu" style="margin-top:14px">The workbook does not break out a separate vegetative vs. reproductive stage. Only the pre-DOB propagation stages and total days to first harvest are tracked. Bed assignments and layout status for this crop live in Season planning and the assignment queue. This screen is the crop record, not a specific planting.</p>'}
 function cpView(){const o=el('ov3'),c=S.cp;if(!o)return;o.style.display=c?'flex':'none';if(!c||!c.render)return;c.render=false;
-o.firstElementChild.innerHTML=`<div class="cpt"><b style="font-size:15px">Crop profile</b><button class="btn o" data-a="cpclose">Close</button></div><div class="cpw${c.v||c.busy?' sel':''}"><div class="cpl"><input id="cp-q" type="search" placeholder="Search crops" aria-label="Search crops" autocomplete="off" value="${esc(c.q||'')}"><div id="cp-items">${cpListHtml()}</div></div><div class="cpd" id="cp-detail">${cpDetailHtml()}</div></div>`}
-async function cpLoad(id){const c=S.cp;c.busy=!!id;c.render=true;if(id)cpView();const r=await api('cropProfile',id?{crop:id}:{listOnly:true});c.busy=false;c.list=r.list;c.canEdit=r.canEdit;if(id){pcSet(r.profile);c.v=r.profile;c.edit=false}c.render=true}
+o.firstElementChild.innerHTML=`<div class="cpt"><b style="font-size:15px">Crop profile</b><button class="btn o" data-a="cpclose">Close</button></div><div class="cpw${c.v||c.busy?' sel':''}"><div class="cpl"><input id="cp-q" type="search" placeholder="Search crops" aria-label="Search crops" autocomplete="off" value="${esc(c.q||'')}"><div class="cpf" id="cp-filters">${cpFiltersHtml()}</div><div class="cpn" id="cp-count">${cpCountHtml()}</div><div id="cp-items">${cpListHtml()}</div></div><div class="cpd" id="cp-detail">${cpDetailHtml()}</div></div>`}
+async function cpLoad(id){const c=S.cp;c.busy=!!id;c.render=true;if(id)cpView();const r=await api('cropProfile',id?{crop:id}:{listOnly:true});c.busy=false;if(r.list&&(!id||!c.list.length))c.list=r.list;if(r.bays)c.bays=r.bays;c.canEdit=r.canEdit;if(id){pcSet(r.profile);c.v=r.profile;c.edit=false}c.render=true}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t||!/^cp/.test(t.dataset.a))return;const a=t.dataset.a;
-try{if(a=='cprof'){if(IS_DEMO){toast('Crop profile needs the connected workbook (demo mode has no data)');return}S.cp={list:[],v:null,canEdit:false,edit:false,render:true,q:'',busy:false};cpView();await cpLoad()}
+try{if(a=='cprof'){if(IS_DEMO){toast('Crop profile needs the connected workbook (demo mode has no data)');return}S.cp={list:[],v:null,canEdit:false,edit:false,render:true,q:'',busy:false,f:{},bays:{}};cpView();await cpLoad()}
 else if(!S.cp)return;
 else if(a=='cpclose')S.cp=null;
 else if(a=='cppick'){if(S.cp.edit&&!confirm('Discard unsaved changes to this crop?'))return;try{await cpLoad(t.dataset.id)}catch(err){S.cp.busy=false;S.cp.render=true;throw err}const dt=el('cp-detail');setTimeout(()=>{const x=el('cp-detail');if(x)x.scrollTop=0},0)}
+else if(a=='cpclr'){S.cp.f={};cpRefresh(true)}
 else if(a=='cpback'){S.cp.v=null;S.cp.edit=false;S.cp.render=true}
 else if(a=='cpedit'){S.cp.edit=true;S.cp.render=true}
 else if(a=='cpcancel'){S.cp.edit=false;S.cp.render=true}
 else if(a=='cpsave'){const c=S.cp,f={};document.querySelectorAll('#ov3 [data-cp]').forEach(x=>{const k=x.dataset.cp,old=c.v[k]==null?'':String(c.v[k]);if(x.value.trim()!==old)f[k]=x.value.trim()});
 if(!Object.keys(f).length){toast('No changes to save');c.edit=false;c.render=true}else{const r=await api('cropSave',{crop:c.v.id,f});pcSet(r.profile);c.v=r.profile;c.edit=false;c.render=true;toast('Crop profile saved')}}}catch(err){toast(err.message);if(S.cp&&!S.cp.list.length)S.cp=null}
 cpView()});
-document.addEventListener('input',e=>{if(e.target.id!='cp-q'||!S.cp)return;S.cp.q=e.target.value;const i=el('cp-items');if(i)i.innerHTML=cpListHtml()});
+document.addEventListener('input',e=>{if(e.target.id!='cp-q'||!S.cp)return;S.cp.q=e.target.value;cpRefresh()});
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.cpf;if(!k||!S.cp)return;(S.cp.f=S.cp.f||{})[k]=e.target.value;cpRefresh()});
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&S.cp){S.cp=null;cpView()}});
 (async()=>{if(IS_DEMO){all();return}
 [BAYS,BEDS,C,P,EX,S.tasks].forEach(a=>a.length=0);

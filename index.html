@@ -151,6 +151,7 @@ nav .dd:not(:has(.ddm button:not([style*="display: none"]))){display:none}
 .inf-bed em{position:absolute;top:5px;right:6px;font-style:normal;font-size:8.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ac);border:1px solid var(--ac);border-radius:99px;padding:0 5px}
 .inf-permrow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11px;color:var(--mu)}
 .inf-chip{display:inline-block;border:1px solid var(--ac);color:var(--ac);border-radius:99px;padding:1px 9px;font-size:10.5px;font-weight:600}.inf-chip b{font-weight:800}
+.cplink{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}.cplink:hover,.cplink:focus-visible{color:var(--ac);text-decoration:underline solid}
 .inf-chip.planned{border-color:#C77700;color:#C77700;font-weight:800;letter-spacing:.04em}
 .inf-none{font-size:11.5px;color:var(--mu)}
 .inf-aside{display:grid;gap:12px;min-width:0}
@@ -264,6 +265,8 @@ const INFRA={
 };
 const INF_BC={'GH-1':'#4A7FB5','GH-2':'#3F8F5A','GH-3':'#B7791F','GH-4':'#C2553A'};
 const INF_SC=st=>({PROPOSED:'#E0A82E',UNVERIFIED:'#9aa5a0',AVAILABLE:'#7bb68a',EXCEPTION:'#d9534f',POST_HARVEST:'#7C8B98'}[st]||'#7bb68a');
+const CROPLINK={carrots:'CAR-GH',beets:'BET-GH',turnips:'TUR-GH',onions:'ONI-GH',yams:'TY-GH',cassava:'CAS-GH',lettuce:'LET-GH',spinach:'SPI-GH',kale:'KAL-GH','swiss chard':'CHD-GH','sukuma wiki':'SUK-GH',amaranth:'AMG-GH',mchicha:'MCH-GH',cowpea:'CPL-GH',tomatoes:'TOM-GH','bell peppers':'BEL-GH',chilies:'BEC-GH',habaneros:'HAB-GH','scotch bonnets':'SB-GH',eggplants:'EGG-GH',cucumbers:'CUC-GH'};   // lane names on the bay cards -> CROP_REFERENCE ids
+const cropLink=(label,id)=>id?`<button type="button" class="cplink" data-a="cpopen" data-crop="${esc(id)}" title="Open the ${esc(label)} crop profile">${esc(label)}</button>`:esc(label);
 function bedList(x){
   const bs=BEDS.filter(b=>b.bay===x.id); if(!bs.length)return '';
   const permIds=x.perm.map(p=>p.split(' · ')[0]);
@@ -285,8 +288,8 @@ function infraHtml(){
   const kpi=(l,v,s,c)=>`<div class="inf-kpi" style="--kc:${c||'var(--ln)'}"><small>${esc(l)}</small><b>${esc(v)}</b><span>${esc(s)}</span></div>`;
   const top=INFRA.fp.map(f=>kpi(f[0],f[1],f[2])).join('')+kpi('In use',String(n('OCCUPIED')+(have?0:0)),'beds with a crop on them','#2E7D32')+kpi('Proposed',String(n('PROPOSED')),'waiting for approval','#E0A82E')+kpi('Available',String(n('AVAILABLE')),'free to assign','#7bb68a')+kpi('Needs attention',String(attn),'unverified, post-harvest or exception',attn>0?'#d9534f':'var(--ln)');
   const legend=`<div class="inf-legend"><b>Bed status:</b>${[['Growing / occupied','#8FBF8A'],['Harvest ready','#2E7D32'],['Pre-planting','#D8CFAE'],['Proposed',INF_SC('PROPOSED')],['Available',INF_SC('AVAILABLE')],['Not verified',INF_SC('UNVERIFIED')],['Post-harvest',INF_SC('POST_HARVEST')],['Exception',INF_SC('EXCEPTION')]].map(([l,c])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>`;
-  const lanes=t=>{const i=t.indexOf(': '),lb=i>0?t.slice(0,i):'',rest=i>0?t.slice(i+2):t;return `<div class="inf-lanes">${lb?`<span class="lb">${esc(lb)}</span>`:''}${rest.split(', ').map(v=>`<span class="tg">${esc(v)}</span>`).join('')}</div>`};
-  const perm=x=>x.perm.length?`<div class="inf-permrow"><b>Permanent:</b>${x.perm.map(p=>{const q=p.split(' · ');return `<span class="inf-chip"><b>${esc(q[0].replace(/^GH-\d-/,''))}</b> ${esc(q.slice(2).join(' · ')||q[1]||'')}</span>`}).join('')}</div>`:'<div class="inf-none">All beds are rotational.</div>';
+  const lanes=t=>{const i=t.indexOf(': '),lb=i>0?t.slice(0,i):'',rest=i>0?t.slice(i+2):t;return `<div class="inf-lanes">${lb?`<span class="lb">${esc(lb)}</span>`:''}${rest.split(', ').map(v=>`<span class="tg">${v.split(' / ').map(n=>cropLink(n,CROPLINK[n.trim().toLowerCase()])).join(' / ')}</span>`).join('')}</div>`};
+  const perm=x=>x.perm.length?`<div class="inf-permrow"><b>Permanent:</b>${x.perm.map(p=>{const q=p.split(' · ');const tx=(q.slice(2).join(' · ')||q[1]||'').split(' + '),cd=(q[1]||'').match(/[A-Z0-9]+-GH/g)||[];return `<span class="inf-chip"><b>${esc(q[0].replace(/^GH-\d-/,''))}</b> ${cropLink(tx[0],cd[0])}${tx.length>1?' + '+esc(tx.slice(1).join(' + ')):''}</span>`}).join('')}</div>`:'<div class="inf-none">All beds are rotational.</div>';
   const bay=x=>{const u=inUse(x.id),pc=x.beds?Math.round(u/x.beds*100):0,zn=x.name.split(' · '),no=x.id.replace(/^GH-/,'');
     return `<section class="inf-bay" style="--bc:${INF_BC[x.id]||'var(--ac)'}" aria-label="${esc(x.name)}">
     <div class="inf-h"><div class="inf-no" aria-hidden="true">${esc(no)}</div><div class="inf-ttl"><b>${esc(zn[1]||x.name)}</b><span>Bay ${esc(no)} · ${esc(x.type)}</span></div><div class="inf-use"><b>${u}<small style="font-weight:600;color:var(--mu)"> / ${x.beds}</small></b>in use</div></div>
@@ -1148,6 +1151,7 @@ o.firstElementChild.innerHTML=`<div class="cpt"><b style="font-size:15px">Crop p
 async function cpLoad(id){const c=S.cp;c.busy=!!id;c.render=true;if(id)cpView();const r=await api('cropProfile',id?{crop:id}:{listOnly:true});c.busy=false;if(r.list&&(!id||!c.list.length))c.list=r.list;if(r.bays)c.bays=r.bays;c.canEdit=r.canEdit;if(id){pcSet(r.profile);c.v=r.profile;c.edit=false}c.render=true}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t||!/^cp/.test(t.dataset.a))return;const a=t.dataset.a;
 try{if(a=='cprof'){if(IS_DEMO){toast('Crop profile needs the connected workbook (demo mode has no data)');return}S.cp={list:[],v:null,canEdit:false,edit:false,render:true,q:'',busy:false,f:{},bays:{}};cpView();await cpLoad()}
+else if(a=='cpopen'){if(IS_DEMO){toast('Crop profile needs the connected workbook (demo mode has no data)');return}const id=t.dataset.crop;S.cp={list:[],v:null,canEdit:false,edit:false,render:true,q:'',busy:false,f:{},bays:{}};cpView();await cpLoad();if(!S.cp.list.some(x=>x.id==id)){toast('No crop profile found for '+id.replace(/-GH$/,''));return}try{await cpLoad(id)}catch(err){S.cp.busy=false;S.cp.render=true;throw err}}
 else if(!S.cp)return;
 else if(a=='cpclose')S.cp=null;
 else if(a=='cppick'){if(S.cp.edit&&!confirm('Discard unsaved changes to this crop?'))return;try{await cpLoad(t.dataset.id)}catch(err){S.cp.busy=false;S.cp.render=true;throw err}const dt=el('cp-detail');setTimeout(()=>{const x=el('cp-detail');if(x)x.scrollTop=0},0)}

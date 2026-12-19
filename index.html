@@ -1483,48 +1483,59 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape'&&S.ar&&!S.ar.busy){S.
 (()=>{
 let G=null;const ov=el('sfov'),box=ov.firstElementChild;
 const PROPAGATION_URL='';   // paste the propagation system's address here to show a link
-const blank=()=>({crop:'',harvest:'',plantOk:false,waves:1,perWave:1,gap:14,prop:'',beds:[]});
+const blank=()=>({crop:'',harvest:'',plantDate:'',propDate:'',override:false,propNote:'',plantOk:false,waves:1,perWave:1,gap:14,prop:'',beds:[]});
 const need=r=>Math.min(336,Math.max(0,(+r.waves||0)*(+r.perWave||0)));
 const add=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
 const opts=(list,v)=>list.map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('');
 const what=b=>[b.ok&&b.ready&&!b.pending&&!b.crops.length?'available':'not available',!b.ok&&'not active',b.ok&&!b.ready&&!b.crops.length&&!b.pending&&'pre-planting steps not all verified',b.pending&&'needs turnover',...b.crops.map(c=>`${c.name}: planting ${c.planted}, first harvest ${c.harvest}, bed free ${c.free}`)].filter(Boolean).join('; ');
 const alarmBox=el('sfalarm'),alarmCard=alarmBox.firstElementChild;
-/* Instant client-side check, like the ranch's Oregon-window alarm, but for propagation lead time: does this crop's
- * propagation start date (planting date minus its lead time) already lie in the past? */
-function sfPropCheck(cropId,iso){
-  const c=G.o.crops.find(x=>x.id===cropId);
-  if(!c||!c.pre||!iso)return null;
-  const start=add(iso,-c.pre);
-  return {pass:start>=G.o.today,name:c.name,date:iso,start,pre:c.pre};
-}
+/* Dates pop-up: shows the planting date and suggested propagation date worked out from the target harvest date,
+ * explains anything that has already passed, and lets the manager accept the suggestion, pick a workable harvest date, or override. */
+const dd=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+function sfCalc(r){const c=G.o.crops.find(x=>x.id===r.crop);if(!c||!r.harvest||c.pre===null||!c.hmin)return null;
+ const plant=add(r.harvest,-c.hmin),prop=c.pre>0?add(plant,-c.pre):'';return {c,plant,prop,t:G.o.today,late:plant<G.o.today,propLate:!!prop&&prop<G.o.today}}
 function sfAlarmDraw(){
-  const a=G.alarm;if(!a)return;
-  alarmCard.innerHTML=`<h3 style="margin:0 0 4px;">${a.pass?'Propagation on schedule':'Propagation should already be under way'} <span style="padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;${a.pass?'background:#1E6B2E;color:#fff;':'background:#B4231A;color:#fff;'}">${a.pass?'PASS':'FAIL'}</span></h3>
-<p style="margin:4px 0;"><b>${esc(a.name)}</b> planted on <b>${esc(a.date)}</b> needs ${a.pre} day${a.pre==1?'':'s'} of propagation, so it should start by <b>${esc(a.start)}</b>.</p>
-${a.pass?'':'<p style="margin:4px 0;color:#9C1C13;">That start date has already passed. You can still continue, but on the next step you will need to confirm the crop is already underway in the propagation system, or override with a note.</p>'}
-<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-${a.pass?`<button class="btn" data-sfa="ok">OK</button>`:`<button class="btn o" data-sfa="changedate">Change date</button><button class="btn" data-sfa="keep">Keep this date</button>`}
-</div>`;
-alarmBox.style.display='flex';
+const p=G.pop;if(!p)return;const r=G.rows[p.ri],k=sfCalc(r);if(!k){G.pop=null;alarmBox.style.display='none';return}
+const c=k.c,t=k.t,badge=(x,l)=>`<span style="padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;${x?'background:#B4231A;color:#fff':'background:#1E6B2E;color:#fff'}">${l}</span>`;
+const row=(l,d,bad,note)=>`<tr><td style="padding:3px 10px 3px 0;color:var(--mu)">${l}</td><td style="padding:3px 10px 3px 0"><b>${esc(d)}</b></td><td>${badge(bad,bad?'PASSED':'OK')}${note?` <span class="mu">${note}</span>`:''}</td></tr>`;
+let body=`<h3 style="margin:0 0 4px">Suggested dates for ${esc(c.name)}</h3><p class="mu" style="margin:0 0 8px">Target harvest <b>${esc(r.harvest)}</b>. ${c.hmin} days from planting to first harvest${c.pre>0?`, ${c.pre} days of propagation before planting`:' (direct sown, no propagation)'}.</p>
+<table style="border-collapse:collapse;margin:0 0 8px">${c.pre>0?row('Propagation start',k.prop,k.propLate,k.propLate?'already past, so the batch must already be under way':''):''}${row('Planting',k.plant,k.late,k.late?'cannot plant in the past':'')}</table>`;
+const btn=(a,l,x,pri)=>`<button class="btn${pri?'':' o'}" data-sfa="${a}"${x?` data-v="${esc(x)}"`:''}>${l}</button>`;
+let acts='';
+if(k.late){
+ const e1=add(t,c.hmin+c.pre),e2=add(t,c.hmin);
+ body+=`<p style="margin:4px 0;color:#9C1C13"><b>That harvest date is too soon.</b> Planting would have to be ${esc(k.plant)}, which has passed.</p><p style="margin:4px 0">Suggestions:</p>`;
+ acts+=btn('harv',`Harvest ${esc(e1)}${c.pre>0?' (propagation starts today)':' (plant today)'}`,e1,true);
+ if(c.pre>0)acts+=btn('harv',`Harvest ${esc(e2)} (plant today, propagation already under way)`,e2,false);
+}else{
+ if(k.propLate)body+=`<p style="margin:4px 0;color:#9C1C13">The suggested propagation start has passed. Continue only if the batch is already under way in the propagation system, or move the harvest date later (earliest on schedule: ${esc(add(t,c.hmin+c.pre))}).</p>`;
+ acts+=btn('use',k.propLate?'Keep these dates (propagation already under way)':'Use these dates','',true);
+ if(k.propLate)acts+=btn('harv',`Harvest ${esc(add(t,c.hmin+c.pre))} instead`,add(t,c.hmin+c.pre),false);
 }
-function sfAlarmClose(clearDate){
-  const a=G.alarm;
-  if(clearDate&&a&&G.rows[a.ri]){G.rows[a.ri].date='';G.rows[a.ri].prop=''}
-  G.alarm=null;alarmBox.style.display='none';draw();
-}
-alarmBox.addEventListener('click',e=>{const b=e.target.closest('[data-sfa]');if(!b)return;sfAlarmClose(b.dataset.sfa==='changedate')});
+acts+=btn('ovr','Override dates…','',false)+btn('cancel','Cancel','',false);
+const o=p.ovr?`<div style="border-top:1px solid var(--ln);margin-top:10px;padding-top:8px"><b>Override</b><p class="mu" style="margin:2px 0 6px">Set the dates yourself. The harvest date then follows from the planting date.</p><div class="f"><label>Planting date<input type="date" id="sfo-plant" min="${esc(t)}" value="${esc(p.plant||(k.late?t:k.plant))}"></label>${c.pre>0?`<label>Propagation date<input type="date" id="sfo-prop" value="${esc(p.prop||(k.prop&&k.prop<t?t:k.prop))}"></label>`:''}</div><label>Why override? (required)<input id="sfo-note" maxlength="300" value="${esc(p.note||'')}" placeholder="e.g. batch already started on a different date"></label>${p.err?`<div role="alert" style="color:#9C1C13"><b>${esc(p.err)}</b></div>`:''}<div style="margin-top:6px">${btn('ovrok','Apply override','',true)}</div></div>`:'';
+alarmCard.innerHTML=body+`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${acts}</div>`+o;
+alarmBox.style.display='flex'}
+function sfPopOpen(ri){G.pop={ri,ovr:false};sfAlarmDraw()}
+alarmBox.addEventListener('click',e=>{const b=e.target.closest('[data-sfa]');if(!b||!G||!G.pop)return;const a=b.dataset.sfa,p=G.pop,r=G.rows[p.ri],k=sfCalc(r);
+ if(a==='cancel'){G.pop=null;alarmBox.style.display='none';if(!r.plantOk){r.harvest=''}draw();return}
+ if(a==='ovr'){p.ovr=!p.ovr;sfAlarmDraw();return}
+ if(a==='harv'){r.harvest=b.dataset.v;r.beds=[];r.override=false;r.plantDate=add(r.harvest,-k.c.hmin);r.propDate=k.c.pre>0?add(r.plantDate,-k.c.pre):'';r.plantOk=true;r.prop='';r.propNote='';G.res=null;G.pop=null;alarmBox.style.display='none';draw();return}
+ if(a==='use'){r.override=false;r.plantDate=k.plant;r.propDate=k.prop;r.plantOk=true;r.prop='';r.propNote='';r.beds=[];G.res=null;G.pop=null;alarmBox.style.display='none';draw();return}
+ if(a==='ovrok'){const v=i=>{const x=document.getElementById(i);return x?x.value:''},pl=v('sfo-plant'),pr=v('sfo-prop'),n=v('sfo-note').trim();p.plant=pl;p.prop=pr;p.note=n;
+  const bad=!pl?'Enter a planting date.':pl<k.t?'The planting date cannot be in the past.':(k.c.pre>0&&!pr)?'Enter a propagation date.':(k.c.pre>0&&pr>pl)?'The propagation date must be on or before the planting date.':n.length<3?'Write a note explaining the override.':'';
+  if(bad){p.err=bad;sfAlarmDraw();return}
+  r.override=true;r.plantDate=pl;r.propDate=k.c.pre>0?pr:'';r.propNote=n;r.harvest=add(pl,k.c.hmin);r.plantOk=true;r.prop='';r.beds=[];G.res=null;G.pop=null;alarmBox.style.display='none';draw()}});
 function part(r,i){
 const c=G.o.crops.find(x=>x.id===r.crop),inp=(k,l,t)=>`<label>${l}<input type="${t}" data-i="${i}" data-k="${k}" value="${esc(r[k])}"${t==='number'?' min="1" style="width:80px"':''}></label>`;
 let h=`<div class="f"><label>Crop · step 1<select data-i="${i}" data-k="crop">${opts([['','Choose a crop'],...G.o.crops.map(c=>[c.id,c.name])],r.crop)}</select></label>${inp('harvest','Target harvest date · step 1','date')}${G.rows.length>1?`<button class="btn o" data-sf="del" data-i="${i}" aria-label="Remove crop">✕</button>`:''}</div>`;
 if(!c||!r.harvest)return h;
 const stop=m=>h+`<div role="alert"><b>${esc(m)}</b></div>`;
 if(c.pre===null||!c.hmin||!c.bay)return stop('This crop is missing propagation days, harvest days or designated beds in the workbook.');
-const plant=add(r.harvest,-c.hmin),pstart=c.pre>0?add(plant,-c.pre):'';
-if(plant<G.o.today)return stop(`Harvest on ${r.harvest} is too soon: planting would have to be ${plant}, which has passed. Choose a harvest date of ${add(G.o.today,c.hmin)} or later.`);
-h+=`<div class="mu">Harvest ready ${r.harvest} to ${add(r.harvest,c.hmax-c.hmin)} (${c.hmin} to ${c.hmax} days after planting).</div>
-<div><b>Proposed planting date: ${plant}</b> ${c.pre>0?`<br><b>Proposed propagation date: ${pstart}</b> (${c.pre} days before planting)`:`<br>Propagation does not apply: this crop is direct seeded.`}</div>
-<label><input type="checkbox" data-i="${i}" data-k="plantOk"${r.plantOk?' checked':''}> Confirm planting date ${plant} · step 2</label>`;
-if(!r.plantOk)return h;
+if(!r.plantOk)return h+`<div class="mu">Review the suggested planting and propagation dates in the pop-up.</div><button class="btn o" data-sf="dates" data-i="${i}">Review dates</button>`;
+const plant=r.plantDate,pstart=r.propDate;
+h+=`<div class="mu">Harvest ready ${add(plant,c.hmin)} to ${add(plant,c.hmax)} (${c.hmin} to ${c.hmax} days after planting).</div>
+<div><b>Planting: ${plant}</b> ${c.pre>0?`<br><b>Propagation: ${pstart}</b> (${c.pre>0?dd(pstart,plant):0} days before planting)`:`<br>Propagation does not apply: this crop is direct seeded.`}${r.override?` <span class="tag">Override</span> <span class="mu">${esc(r.propNote)}</span>`:''} <button class="btn o" data-sf="dates" data-i="${i}">Change dates</button></div>`;
 if(c.pre>0){h+=`<div class="f"><label>Is propagation ready? · step 2<select data-i="${i}" data-k="prop">${opts([['','Choose'],['ready','Yes, the batch is ready or in progress'],['notready','No, not ready yet'],['waiting','Not ready: save as waiting on propagation']],r.prop)}</select></label></div>`;
 if(r.prop==='notready')return h+`<div role="alert"><b>You cannot finish this request yet.</b> Sign in to the propagation system and create the batch using the proposed propagation date <b>${pstart}</b>. ${PROPAGATION_URL?`<a href="${esc(PROPAGATION_URL)}" target="_blank" rel="noopener">Open propagation system</a>. `:''}Then come back and answer Yes, or choose "save as waiting on propagation".</div>`;
 if(r.prop==='waiting')h+=`<div class="mu">This request will be saved as <b>waiting on propagation</b>. Create the batch for ${pstart} in the propagation system.</div>`;
@@ -1554,7 +1565,7 @@ else{const r=G.rows[d.i];
 if(d.s!==undefined)r.beds[d.s]=t.value;
 else{
 r[d.k]=t.type==='checkbox'?t.checked:t.value;if(d.k!=='propNote'&&d.k!=='plantOk')r.beds=[];
-if(d.k==='crop'||d.k==='harvest'){r.prop='';r.plantOk=false}
+if(d.k==='crop'||d.k==='harvest'){r.prop='';r.plantOk=false;r.override=false;r.plantDate=r.propDate='';if(r.crop&&r.harvest)setTimeout(()=>{if(G)sfPopOpen(+d.i)},200)}
 }
 r.beds.length=Math.min(r.beds.length,need(r))}
 G.res=null;G.done=false;G.msg='';setTimeout(()=>{if(G)draw()},150)});   /* delay so a click on a button still lands */
@@ -1562,6 +1573,7 @@ box.addEventListener('input',e=>{const t=e.target;if(!t.classList.contains('bq')
 const send=()=>({reason:G.reason,items:G.rows.map(r=>({...r,beds:Array.from({length:need(r)},(_,s)=>r.beds[s]||'')}))});
 box.addEventListener('click',async e=>{const b=e.target.closest('[data-sf]');if(!b||!G||G.busy)return;const a=b.dataset.sf;
 if(a==='close'){G=null;ov.style.display='none';alarmBox.style.display='none';return}
+if(a==='dates'){sfPopOpen(+b.dataset.i);return}
 if(a==='add'||a==='del'){a==='add'?G.rows.push(blank()):G.rows.splice(b.dataset.i,1);G.res=null;G.done=false;draw();return}
 const payload=send();G.busy=true;G.msg=a==='check'?'Checking…':'Creating…';draw();
 try{G.res=await api(a==='check'?'sfCheck':'sfCreate',payload);G.msg='';

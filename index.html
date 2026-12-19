@@ -228,6 +228,14 @@ BAYS.length=BEDS.length=STATIONS.length=C.length=P.length=0;S.tasks.length=0;
 ACTS.length=0;ACTS.push(...(r.activities||[]));if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);STATIONS.push(...(r.stations||[]));C.push(...r.cohorts);P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i})));
 if(r.workers&&r.workers.length){WORKERS.length=0;WORKERS.push(...r.workers)}
 if(window.pcApply)pcApply(r.prop,r.plan,r.ops);HIST.length=0;HIST.push(...(r.history||[]));Object.keys(DONE).forEach(k=>delete DONE[k]);Object.assign(DONE,r.done||{});RECENT.length=0;RECENT.push(...(r.recent||[]));OVLOG.length=0;OVLOG.push(...(r.ovLog||[]));Object.keys(OVR).forEach(k=>delete OVR[k]);Object.assign(OVR,r.ovr||{});Object.keys(GATES).forEach(k=>delete GATES[k]);(r.gates||[]).forEach(g=>{GATES[g.bed]=g});window.REVIEW=Array.isArray(r.review)?r.review:[];window.REVIEW_OK=Array.isArray(r.review);S.upd=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+/* ---- Background auto-refresh: the board is a pull snapshot (FIELD_LIVE_SESSION etc. are only re-read on login, a write action, or Refresh), so a worker finishing a task on their own phone never pushes to an open manager tab on its own. This polls quietly and re-renders, without disturbing anything the manager is actively doing. ---- */
+let pollTimer=null,lastLoad=0;
+const modalOpen=()=>[...document.querySelectorAll('.ov')].some(o=>o.style.display=='flex');
+const typing=()=>{const a=document.activeElement;return!!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))};
+const pollBlocked=()=>S.busy||S.needLogin||!S.user||IS_DEMO||document.hidden||modalOpen()||typing()||(S.gen&&S.gen.busy)||S.loginBusy;
+async function quietLoad(){const now=Date.now();if(now-lastLoad<4000)return false;lastLoad=now;try{await load();return true}catch(e){return false}}
+function schedulePoll(){clearTimeout(pollTimer);if(IS_DEMO)return;pollTimer=setTimeout(async()=>{if(!pollBlocked()&&await quietLoad())all();schedulePoll()},45000)}
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&!pollBlocked()&&await quietLoad())all()});
 const cohortOf=b=>{const L=C.filter(c=>c.bed==b),rk={HARVEST_READY:0,GROWING:1,PRE_PLANTING:2},live=L.filter(c=>c.stage in rk).sort((x,y)=>rk[x.stage]-rk[y.stage]||String(x.dob||'9').localeCompare(String(y.dob||'9')));return live[0]||L[0]};   /* a bed can hold several cohorts (e.g. perennials): the one in the ground wins over one still waiting to be planted */
 const propOf=b=>P.filter(p=>p.rec==b);
 const exOf=b=>EX.filter(e=>e.bed==b&&e.open);
@@ -865,7 +873,9 @@ box.innerHTML=`<div class="row sp"><b style="font-size:16px">Season planning</b>
 <div id="gres">${g.res?genRes(g.res):''}</div>`;genStatus()}
 function drawGenView(){const o=el('ov2'),g=S.gen;o.style.display=g?'flex':'none';if(g&&g.render){g.render=false;drawGen();if(g.fresh){g.fresh=false;const x=el('g-year');if(x)x.focus()}}}
 document.addEventListener('click',async e=>{const pl0=el('pl');if(pl0)S.psc=pl0.scrollTop;const ov0=el('ovr');if(ov0)S.ovWhy=ov0.value;const t=e.target.closest('[data-a],[data-f],[data-v],[data-b],[data-t],[data-c]');if(!t)return;const D=t.dataset,b=S.sel,c=b&&cohortOf(b);
-if(D.f)S.filt=D.f;else if(D.v)S.view=D.v;else if(D.b){S.sel=D.b;S.queue=false;S.tab=notReady(D.b)?'Required':'Overview';S.multi=false;S.picked=[];S.extra=new Set();S.cat='ALL';S.ovSet=new Set();S.ovWhy='';if(S.oneWM){S.tab='Activity';S.multi=true}}else if(D.t){S.tab=D.t;S.multi=false}else if(D.c)S.cat=D.c;
+if(D.f)S.filt=D.f;else if(D.v)S.view=D.v;else if(D.b){S.sel=D.b;S.queue=false;S.tab=notReady(D.b)?'Required':'Overview';S.multi=false;S.picked=[];S.extra=new Set();S.cat='ALL';S.ovSet=new Set();S.ovWhy='';if(S.oneWM){S.tab='Activity';S.multi=true}
+if(!IS_DEMO&&!S.needLogin&&S.user)quietLoad().then(ok=>{if(ok&&S.sel==D.b)all()});   // open a bed with whatever is in hand, then quietly pull the latest so a task a worker just finished elsewhere doesn't still read as active
+}else if(D.t){S.tab=D.t;S.multi=false}else if(D.c)S.cat=D.c;
 else try{if(WR.has(D.a)){if(S.busy)return;S.busy=true;if(t.tagName=='BUTTON'){t.dataset.txt=t.textContent;t.disabled=true;t.textContent='Working...'}}S.nxErr='';switch(D.a){case'close':S.sel=null;S.queue=false;S.oneWM=false;break;
 case'pone':{await api('verifyWork',{ids:[D.i]});toast('Portion verified');await load();break}
 case'pchk':{await api('verifyWork',{ids:[D.i]});toast('Portion verified');await load();break}
@@ -879,7 +889,7 @@ if(!el('lp').value){say('Enter your PIN.',true);break}
 S.loginBusy=true;if(lb){lb.disabled=true;lb.textContent='Signing in...'}['lu','lp'].forEach(i=>{const x=el(i);if(x)x.disabled=true});say('Checking your PIN...');
 const slow=setTimeout(()=>say('Still working. The first sign-in after a pause can take up to 20 seconds.'),6000);
 try{const r=await api('login',{user:el('lu').value,pin:el('lp').value,app:'ranch_aab',device:navigator.userAgent});S.tok=r.token;S.user=r.user;S.needLogin=false;el('lp').value='';try{sessionStorage.setItem('gh',JSON.stringify({tok:r.token,user:r.user}))}catch(x){}
-clearTimeout(slow);if(lb)lb.textContent='Loading...';say('Signed in. Loading the board...');const slow2=setTimeout(()=>say('Signed in. Still loading the board, almost there...'),8000);try{await load()}finally{clearTimeout(slow2)}say('')}
+clearTimeout(slow);if(lb)lb.textContent='Loading...';say('Signed in. Loading the board...');const slow2=setTimeout(()=>say('Signed in. Still loading the board, almost there...'),8000);try{await load();schedulePoll()}finally{clearTimeout(slow2)}say('')}
 catch(err){say(err.message||'Could not sign in',true);throw err}
 finally{clearTimeout(slow);S.loginBusy=false;if(lb){lb.disabled=false;lb.textContent='Log in'}['lu','lp'].forEach(i=>{const x=el(i);if(x)x.disabled=false})}break}
 case'refresh':{toast('Refreshing the board…');const was=t.textContent;if(t.tagName=='BUTTON'){t.disabled=true;t.textContent='Refreshing…'}try{await load();toast('Refreshed at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'}))}finally{if(t.tagName=='BUTTON'){t.disabled=false;t.textContent=was}}break}
@@ -1195,7 +1205,7 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape'&&S.cp){S.cp=null;cpVi
 try{const sv=JSON.parse(sessionStorage.getItem('gh')||'null');if(sv){S.tok=sv.tok;S.user=sv.user}}catch(x){}
 try{const u=await api('users');el('lu').innerHTML=u.users.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} (${esc(x.role)})</option>`).join('')}catch(err){toast(err.message)}
 if(S.tok){try{await load()}catch(err){toast(err.message)}}else S.needLogin=true;
-all()})();
+all();schedulePoll()})();
 </script>
 <script>
 /* GCAL:START - shared production calendars (Propagation / Planting / Harvest). Same block lives in gh_ranch_aab.html and gh_dashboard.html. */

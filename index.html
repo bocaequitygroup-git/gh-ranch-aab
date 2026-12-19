@@ -153,6 +153,8 @@ nav .dd:not(:has(.ddm button:not([style*="display: none"]))){display:none}
 .inf-chip{display:inline-block;border:1px solid var(--ac);color:var(--ac);border-radius:99px;padding:1px 9px;font-size:10.5px;font-weight:600}.inf-chip b{font-weight:800}
 .cplink{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}.cplink:hover,.cplink:focus-visible{color:var(--ac);text-decoration:underline solid}
 .inf-chip.planned{border-color:#C77700;color:#C77700;font-weight:800;letter-spacing:.04em}
+.pmchip{appearance:none;background:none;cursor:pointer;font:inherit}
+.pmchip:hover,.pmchip:focus-visible{background:var(--ac);color:#fff;outline:none}
 .inf-none{font-size:11.5px;color:var(--mu)}
 .inf-aside{display:grid;gap:12px;min-width:0}
 .inf-card{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px 14px;font-size:12px}
@@ -267,6 +269,27 @@ const INF_BC={'GH-1':'#4A7FB5','GH-2':'#3F8F5A','GH-3':'#B7791F','GH-4':'#C2553A
 const INF_SC=st=>({PROPOSED:'#E0A82E',UNVERIFIED:'#9aa5a0',AVAILABLE:'#7bb68a',EXCEPTION:'#d9534f',POST_HARVEST:'#7C8B98'}[st]||'#7bb68a');
 const CROPLINK={carrots:'CAR-GH',beets:'BET-GH',turnips:'TUR-GH',onions:'ONI-GH',yams:'TY-GH',cassava:'CAS-GH',lettuce:'LET-GH',spinach:'SPI-GH',kale:'KAL-GH','swiss chard':'CHD-GH','sukuma wiki':'SUK-GH',amaranth:'AMG-GH',mchicha:'MCH-GH',cowpea:'CPL-GH',tomatoes:'TOM-GH','bell peppers':'BEL-GH',chilies:'BEC-GH',habaneros:'HAB-GH','scotch bonnets':'SB-GH',eggplants:'EGG-GH',cucumbers:'CUC-GH'};   // lane names on the bay cards -> CROP_REFERENCE ids
 const cropLink=(label,id)=>id?`<button type="button" class="cplink" data-a="cpopen" data-crop="${esc(id)}" title="Open the ${esc(label)} crop profile">${esc(label)}</button>`:esc(label);
+/* ---- Bay planting method: which crops assigned to each bay (lane crops + permanent crops) use which planting method, so the bay card can show it and let managers see the qualifying crops ---- */
+const PM_ORDER=['DIRECT_SEED','TRANSPLANT','CUTTING','SLIP','SUCKER','CROWN','OTHER'];
+function bayCropIds(x){
+  const ids=new Set();
+  const i=x.lanes.indexOf(': '),rest=i>0?x.lanes.slice(i+2):x.lanes;
+  rest.split(', ').forEach(v=>v.split(' / ').forEach(n=>{const id=CROPLINK[n.trim().toLowerCase()];if(id)ids.add(id)}));
+  x.perm.forEach(p=>{const q=p.split(' · '),cd=(q[1]||'').match(/[A-Z0-9]+-GH/g)||[];cd.forEach(c=>ids.add(c))});
+  return[...ids]}
+function bayPmGroups(x){
+  const g={};
+  bayCropIds(x).forEach(id=>{const k=pmKey({id});if(!k)return;(g[k]=g[k]||{label:pmText({id}),ids:[]}).ids.push(id)});
+  return g}
+const pmRow=x=>{const g=bayPmGroups(x),keys=PM_ORDER.filter(k=>g[k]);
+  return keys.length?keys.map(k=>`<button type="button" class="inf-chip pmchip" data-baypm="${esc(x.id)}|${k}" title="See which crops in ${esc(x.name)} are planted this way">${esc(g[k].label)}</button>`).join(''):'<span class="mu">Not recorded</span>'};
+function bayPmModal(bayId,key){
+  const x=INFRA.bays.find(b=>b.id==bayId);if(!x)return;
+  const g=bayPmGroups(x),grp=g[key],info=PM_INFO[key]||PM_INFO.OTHER,
+    crops=(grp?grp.ids:[]).map(id=>({id,name:(PCP[id]&&PCP[id].n)||id})),
+    o=document.getElementById('pmov')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'pmov',className:'ov'}));
+  o.innerHTML='<div class="card" role="dialog" aria-modal="true" aria-label="'+esc(info.t)+'" style="width:min(420px,94vw);max-height:86vh;overflow:auto"><div class="row sp"><b>Planting method: '+esc(info.t)+'</b><button type="button" data-pmx-close="1" aria-label="Close">Close</button></div><div class="mu">'+esc(x.name)+'</div><div>'+esc(info.what)+'</div><div style="margin-top:8px"><b>Crops in this bay using this method</b><div class="inf-lanes" style="margin-top:4px">'+(crops.length?crops.map(c=>'<span class="tg">'+cropLink(c.name,c.id)+'</span>').join(''):'<span class="mu">None assigned to this bay yet</span>')+'</div></div></div>';
+  o.style.display='flex'}
 function bedList(x){
   const bs=BEDS.filter(b=>b.bay===x.id); if(!bs.length)return '';
   const permIds=x.perm.map(p=>p.split(' · ')[0]);
@@ -294,7 +317,7 @@ function infraHtml(){
     return `<section class="inf-bay" style="--bc:${INF_BC[x.id]||'var(--ac)'}" aria-label="${esc(x.name)}">
     <div class="inf-h"><div class="inf-no" aria-hidden="true">${esc(no)}</div><div class="inf-ttl"><b>${esc(zn[1]||x.name)}</b><span>Bay ${esc(no)} · ${esc(x.type)}</span></div><div class="inf-use"><b>${u}<small style="font-weight:600;color:var(--mu)"> / ${x.beds}</small></b>in use</div></div>
     <div class="inf-bar" role="img" aria-label="${u} of ${x.beds} beds in use"><i style="width:${pc}%"></i></div>
-    <dl class="inf-spec"><dt>Climate</dt><dd>${esc(x.climate)}</dd><dt>Beds</dt><dd>${x.beds} beds · ${esc(x.bed)}</dd><dt>Area</dt><dd>${x.sq.toLocaleString('en-US')} sq ft</dd><dt>Aisle</dt><dd>${esc(x.walk)}</dd></dl>
+    <dl class="inf-spec"><dt>Climate</dt><dd>${esc(x.climate)}</dd><dt>Beds</dt><dd>${x.beds} beds · ${esc(x.bed)}</dd><dt>Area</dt><dd>${x.sq.toLocaleString('en-US')} sq ft</dd><dt>Aisle</dt><dd>${esc(x.walk)}</dd><dt>Planting method</dt><dd>${pmRow(x)}</dd></dl>
     ${lanes(x.lanes)}${bedList(x)}${perm(x)}</section>`};
   const sv=INFRA.service,b5=INFRA.bay5,g=INFRA.guard.split(': ');
   return `<div class="inf-wrap">
@@ -453,7 +476,9 @@ OTHER:{t:'Planting method',what:'This crop uses a method that is not one of the 
 function pmModal(k,name){const x=PM_INFO[k]||PM_INFO.OTHER,o=document.getElementById('pmov')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'pmov',className:'ov'}));
 o.innerHTML='<div class="card" role="dialog" aria-modal="true" aria-label="'+esc(x.t)+'" style="width:min(420px,94vw);max-height:86vh;overflow:auto"><div class="row sp"><b>Planting method: '+esc(x.t)+'</b><button type="button" data-pmx-close="1" aria-label="Close">Close</button></div>'+(name?'<div class="mu">'+esc(name)+'</div>':'')+'<div>'+esc(x.what)+'</div><div><b>How it works</b><ol style="margin:4px 0 0 18px;padding:0">'+x.how.map(h=>'<li>'+esc(h)+'</li>').join('')+'</ol></div>'+(x.note?'<div class="mu">'+esc(x.note)+'</div>':'')+'</div>';
 o.style.display='flex'}
-document.addEventListener('click',e=>{const a=e.target.closest('[data-pmx]');if(a){e.preventDefault();e.stopPropagation();pmModal(a.dataset.pmx,a.dataset.crop||'');return}const o=document.getElementById('pmov');if(o&&o.style.display=='flex'&&(e.target===o||e.target.closest('[data-pmx-close]'))){o.style.display='none'}},true);
+document.addEventListener('click',e=>{const a=e.target.closest('[data-pmx]');if(a){e.preventDefault();e.stopPropagation();pmModal(a.dataset.pmx,a.dataset.crop||'');return}
+const bp=e.target.closest('[data-baypm]');if(bp){e.preventDefault();e.stopPropagation();const[bid,key]=bp.dataset.baypm.split('|');bayPmModal(bid,key);return}
+const o=document.getElementById('pmov');if(o&&o.style.display=='flex'&&(e.target===o||e.target.closest('[data-pmx-close]'))){o.style.display='none'}},true);
 document.addEventListener('keydown',e=>{const o=document.getElementById('pmov');if(e.key=='Escape'&&o&&o.style.display=='flex')o.style.display='none'});
 /* ===== Water & fertigation: manager / founder / owner =====
    Modal (logWater) + bed drawer card (crop irrigation + bay water totals). Water totals and crop irrigation load when the drawer or modal

@@ -120,29 +120,55 @@ nav .dd:not(:has(.ddm button:not([style*="display: none"]))){display:none}
 .aw-chip{display:inline-block;padding:1px 9px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;background:var(--av);color:var(--mu)}.aw-chip.ok{background:rgba(46,125,50,.16);color:#2e7d32}.aw-chip.warn{background:rgba(199,119,0,.16);color:#C77700}.aw-chip.info{background:rgba(91,143,201,.2);color:#5B8FC9}
 .aw-mini{border:0;background:none;color:var(--ac);font-size:11.5px;font-weight:700;cursor:pointer;padding:2px 4px}
 </style><style>.dc-act{border:1px solid var(--ln);border-radius:9px;padding:8px 10px;margin-bottom:8px;background:var(--av)}.dc-act .h{font-weight:700;font-size:12.5px;display:flex;justify-content:space-between;gap:6px;margin-bottom:3px}.dc-w{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;padding:3px 0}.dc-mini{border:none;background:none;color:var(--ac);font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;padding:2px 4px}</style><style>
-.inf-wrap{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2.6fr) minmax(150px,1fr);gap:8px;margin:0 0 10px}
-.inf-side,.inf-bay{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;background:var(--pn);font-size:12px}
-.inf-side.dash{border-style:dashed}
-.inf-main{display:grid;gap:6px;min-width:0}
-.inf-fp{font-size:12px;font-weight:700;color:var(--mu)}
-.inf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.inf-h{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
-.inf-use{font-size:11px;color:var(--mu);white-space:nowrap}
-.inf-t{font-weight:600;margin-top:2px}
-.inf-m{color:var(--mu);font-size:11.5px;margin-top:2px}
-.inf-perm{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
-.inf-chip{display:inline-block;border:1px solid var(--ac);color:var(--ac);border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700}
-.inf-beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;margin-top:6px}
-.inf-bed{display:flex;align-items:center;gap:5px;border:1px solid var(--ln);border-radius:6px;padding:3px 6px;font-size:11px;min-width:0}
+.inf-wrap{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:14px;margin:0 0 14px;align-items:start}
+.inf-top{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.inf-kpi{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:10px 14px;border-left:4px solid var(--kc,var(--ln))}
+.inf-kpi small{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);font-weight:700}
+.inf-kpi b{display:block;font-size:21px;line-height:1.25;margin-top:1px}
+.inf-kpi span{font-size:11.5px;color:var(--mu)}
+.inf-main{display:grid;gap:12px;min-width:0}
+.inf-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:var(--mu);align-items:center}
+.inf-legend span{display:inline-flex;align-items:center;gap:5px}.inf-legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.inf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.inf-bay{--bc:var(--ac);background:var(--pn);border:1px solid var(--ln);border-top:4px solid var(--bc);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:9px;box-shadow:0 1px 3px #0000000f;font-size:12px}
+.inf-h{display:flex;gap:10px;align-items:center}
+.inf-no{width:36px;height:36px;border-radius:10px;background:var(--bc);color:#fff;font-weight:800;font-size:17px;display:grid;place-items:center;flex:none}
+.inf-ttl{min-width:0;flex:1}.inf-ttl b{display:block;font-size:15px;line-height:1.2}.inf-ttl span{font-size:11.5px;color:var(--mu)}
+.inf-use{text-align:right;font-size:11px;color:var(--mu);white-space:nowrap;line-height:1.2}.inf-use b{display:block;font-size:16px;color:var(--tx)}
+.inf-bar{height:6px;border-radius:99px;background:var(--av);overflow:hidden}.inf-bar i{display:block;height:100%;background:var(--bc);border-radius:99px;min-width:0}
+.inf-spec{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0}
+.inf-spec dt{color:var(--mu)}.inf-spec dd{margin:0;font-weight:500}
+.inf-lanes{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11.5px}
+.inf-lanes .lb{color:var(--mu);font-weight:700;margin-right:2px}.inf-lanes .tg{background:var(--av);border-radius:99px;padding:1px 9px}
+.inf-beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.inf-bed{position:relative;display:flex;flex-direction:column;gap:1px;border:1px solid var(--ln);border-left:5px solid var(--sc,#7bb68a);border-radius:8px;padding:6px 8px;min-width:0;background:var(--pn);cursor:pointer;transition:transform .08s,box-shadow .12s}
+.inf-bed:hover,.inf-bed:focus-visible{transform:translateY(-1px);box-shadow:0 3px 9px #00000026;border-color:var(--ac);border-left-color:var(--sc,#7bb68a);outline:none}
+.inf-bed.sel{outline:2px solid var(--tx);outline-offset:1px}
+.inf-bed b{font-size:14px;line-height:1.2}.inf-bed span{font-size:11px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.inf-bed em{position:absolute;top:5px;right:6px;font-style:normal;font-size:8.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ac);border:1px solid var(--ac);border-radius:99px;padding:0 5px}
+.inf-permrow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11px;color:var(--mu)}
+.inf-chip{display:inline-block;border:1px solid var(--ac);color:var(--ac);border-radius:99px;padding:1px 9px;font-size:10.5px;font-weight:600}.inf-chip b{font-weight:800}
+.inf-chip.planned{border-color:#C77700;color:#C77700;font-weight:800;letter-spacing:.04em}
+.inf-none{font-size:11.5px;color:var(--mu)}
+.inf-aside{display:grid;gap:12px;min-width:0}
+.inf-card{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px 14px;font-size:12px}
+.inf-card.dash{border-style:dashed}
+.inf-card h3{margin:0;font-size:14.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.inf-card .sub{color:var(--mu);font-size:11.5px;margin:2px 0 8px}
+.inf-card ul{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.inf-card li{padding-left:14px;position:relative}.inf-card li:before{content:"";position:absolute;left:2px;top:.55em;width:5px;height:5px;border-radius:50%;background:var(--mu)}
+.inf-flow{list-style:none;margin:0;padding:0;counter-reset:st}
+.inf-flow li{counter-increment:st;position:relative;padding:0 0 11px 32px}.inf-flow li:before{content:counter(st);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:var(--ac);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
+.inf-flow li:after{content:"";position:absolute;left:10px;top:24px;bottom:2px;width:2px;background:var(--ln)}.inf-flow li:last-child{padding-bottom:0}.inf-flow li:last-child:after{display:none}
+.inf-flow b{display:block;font-size:12.5px}.inf-flow .mt{color:var(--mu);font-size:11px}.inf-flow .rt{display:inline-block;margin-top:2px;background:var(--av);border-radius:99px;padding:0 8px;font-size:10.5px}
+.inf-note{font-size:11px;color:var(--mu);margin-top:8px}
+.inf-key{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:11px;color:var(--mu);border:1px dashed var(--ln);border-radius:10px;padding:8px 12px;background:var(--pn)}.inf-key span b{color:var(--tx)}
+.inf-guard{font-size:12px;border-left:4px solid #C77700;padding:8px 12px;background:var(--pn);border-radius:6px;border:1px solid var(--ln);border-left:4px solid #C77700}.inf-guard b{color:#C77700}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .inf-chip:not(.planned),:root:not([data-theme=light]) .inf-bed em{color:#8fd896;border-color:#8fd896}}
+:root[data-theme=dark] .inf-chip:not(.planned),:root[data-theme=dark] .inf-bed em{color:#8fd896;border-color:#8fd896}
+@media(max-width:1150px){.inf-wrap{grid-template-columns:1fr}.inf-aside{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
+@media(max-width:760px){.inf-grid{grid-template-columns:1fr}}
 .bt{display:flex;gap:4px}nav .bt button{background:transparent;font-weight:600;opacity:.75;border-bottom:2px solid transparent;border-radius:6px 6px 0 0}nav .bt button.on{background:#ffffff33;opacity:1;border-bottom-color:#fff}
-.inf-lane{font-size:11.5px;margin-top:4px}.inf-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--mu);border:1px dashed var(--ln);border-radius:8px;padding:6px 10px}.inf-key span b{color:var(--tx)}
-.inf-guard{font-size:11.5px;border-left:3px solid #C77700;padding:4px 8px;background:var(--pn);border-radius:4px}
-.inf-bed{cursor:pointer}.inf-bed.sel{border:2px solid var(--tx);padding:2px 5px}.inf-bed:hover,.inf-bed:focus-visible{border-color:var(--ac);background:#0000000a;outline:none}
-.inf-bed i{width:10px;height:10px;border-radius:3px;flex:none;border:1px solid #0003}
-.inf-bed span{color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.inf-bed em{font-style:normal;font-size:9.5px;font-weight:700;color:var(--ac);margin-left:auto}
-.inf-chip.planned{border-color:#C77700;color:#C77700;margin:4px 0 0}
-@media(max-width:900px){.inf-wrap{grid-template-columns:1fr}.inf-grid{grid-template-columns:1fr}}
 </style></head><body>
 <nav><h1>Activity Assignment Board - Ngapori Ranch Greenhouse</h1><span class="bt" role="tablist"><button type="button" role="tab" data-board="infra" onclick="setBoard('infra')">Infrastructure</button><button type="button" role="tab" data-board="daily" onclick="setBoard('daily')">Daily Board</button></span><span class="pill" id="net"></span>
 <div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Planning &#9662;</button><div class="ddm" role="menu"><button data-a="plan" id="plb" role="menuitem">Season planning</button><button data-a="pcal" id="pcb" role="menuitem">Production calendars</button><button data-a="cprof" id="cpb" role="menuitem">Crop profile</button><button data-a="opl" id="opb" role="menuitem">Operation planner</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">People &#9662;</button><div class="ddm" role="menu"><button data-a="tmopen" id="tmb" role="menuitem">Team</button><button data-a="lhopen" id="lhb" role="menuitem">Labor hours</button></div></div><div class="dd"><button type="button" class="ddt" aria-haspopup="true" aria-expanded="false">Records &#9662;</button><div class="ddm" role="menu"><button data-a="archopen" id="arb" role="menuitem">Archive</button><button data-wl="open" id="wlb" role="menuitem" style="display:none">&#128167; Log water</button></div></div><button data-mrev="1" id="mrnav">Manager review</button><button data-a="refresh">Refresh</button><button data-a="theme">Theme</button><button data-a="login" id="lg">Log out</button></nav>
@@ -157,7 +183,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()})})();
 <main><section class="map"><div id="mrban"></div><div class="tb" id="tb"></div><div class="tb" id="vw"></div><div class="leg" id="lg2"></div>
 <div id="infra"></div>
 <svg id="svg" viewBox="0 0 780 770" role="img" aria-label="Greenhouse bed map"></svg></section><aside id="side"></aside></main>
-<div class="ov" id="ov"><div class="card"><b>Sign in</b><select id="lu"></select><input id="lp" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="btn" data-a="dologin">Log in</button><span class="mu">Managers and owners only.</span></div></div>
+<div class="ov" id="ov"><div class="card"><b>Sign in</b><select id="lu"></select><input id="lp" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="btn" id="lbtn" data-a="dologin">Log in</button><span class="mu">Managers and owners only.</span><div class="mu" id="lmsg" role="status" aria-live="polite" style="min-height:18px"></div></div></div>
 <div class="ov" id="ov2"><div class="card" role="dialog" aria-modal="true" aria-label="Season planning"></div></div>
 <div class="ov" id="ov4"><div class="card" role="dialog" aria-modal="true" aria-label="Production calendars"></div></div>
 <div class="ov" id="ov8"><div class="card" role="dialog" aria-modal="true" aria-label="Year-end archive"></div></div>
@@ -220,7 +246,7 @@ const L=S.view=='stage'?Object.entries(STAGE):Object.entries(QCOL);el('lg2').inn
 
 /* ---- Greenhouse infrastructure (NGAPORI_RANCH_GREEN_HOUSE_INFRASTRUCTURE). Shown above the bed map. Live counts come from the board. ---- */
 const INFRA={
- footprint:'Main cultivation footprint 120 × 340 ft · 40,800 sq ft (~0.94 ac) · 26 active beds · 39,168 sq ft net (0.90 ac)',
+ fp:[['Footprint','120 × 340 ft','40,800 sq ft · ~0.94 ac'],['Net growing area','39,168 sq ft','0.90 ac · 26 active beds']],
  service:{name:'Service Header House',size:'40 × 120 ft · 4,800 sq ft',items:['Propagation wing · external systems','Hardening-off cooling zone · planned / ops','Walk-in cooler · 36°F (2.2°C) · 300 sq ft'],note:'Outside GH_BED_MASTER'},
  bays:[
   {id:'GH-1',name:'Bay 1 · Cold Climate Zone',type:'Heated In-Ground Soil Row',beds:5,bed:'4 × 288 ft',sq:5760,climate:'50–60°F / 10–15°C · max ridge-venting',walk:'2.0 ft fixed walkways',perm:['GH-1-R01 · ASP-GH · Asparagus','GH-1-R02 · SP-GH · Sweet Potatoes'],lanes:'Root & tuber crops: Carrots, Beets, Turnips, Onions, Yams, Cassava'},
@@ -233,30 +259,47 @@ const INFRA={
  route:{S01:'All crops',S02:'Roots, leafy greens, wet ALVs',S03:'Vines, pods, brassicas, herbs, tubers',S04:'All packed orders',S05:'All packed orders'},
  bay5:{name:'Bay 5 · Packing House',status:'PLANNED',stations:['Intake & staging · 12 × 20 ft → All crops','Wet grading & wash line · 8 × 24 ft → Roots, leafy greens, wet ALVs','Dry grading & pack line · 8 × 24 ft → Vines, pods, brassicas, herbs, tubers','Staging cooler · 42°F (5.6°C) · 15 × 20 ft → All packed orders','Delivery loading dock → All packed orders']}
 };
+const INF_BC={'GH-1':'#4A7FB5','GH-2':'#3F8F5A','GH-3':'#B7791F','GH-4':'#C2553A'};
+const INF_SC=st=>({PROPOSED:'#E0A82E',UNVERIFIED:'#9aa5a0',AVAILABLE:'#7bb68a',EXCEPTION:'#d9534f',POST_HARVEST:'#7C8B98'}[st]||'#7bb68a');
 function bedList(x){
   const bs=BEDS.filter(b=>b.bay===x.id); if(!bs.length)return '';
   const permIds=x.perm.map(p=>p.split(' · ')[0]);
-  const cell=b=>{const st=state(b.id),c=cohortOf(b.id),lab=c?c.crop:st=='PROPOSED'?'proposed':st=='UNVERIFIED'?'not verified':'available',
+  const cell=b=>{const st=state(b.id),c=cohortOf(b.id),sc=c?STAGE[c.stage]:INF_SC(st),
+    lab=c?c.crop:({PROPOSED:'Proposed',UNVERIFIED:'Not verified',EXCEPTION:'Exception'}[st]||'Available'),
     dim=b.len&&b.wid?b.wid+' × '+b.len+' ft':x.bed;
-    return `<div class="inf-bed${S.sel===b.id?' sel':''}" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="Open bed ${esc(b.id)}" title="${esc(b.id)} · ${esc(dim)} · ${esc(lab)} · click to open"><i style="background:${fill(b.id)}"></i><b>${esc(b.id.replace(/^GH-\d-/,''))}</b><span>${esc(lab)}</span>${permIds.includes(b.id)?'<em>permanent</em>':''}</div>`};
+    return `<div class="inf-bed${S.sel===b.id?' sel':''}" style="--sc:${sc}" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="Open bed ${esc(b.id)}, ${esc(lab)}" title="${esc(b.id)} · ${esc(dim)} · ${esc(lab)} · click to open"><b>${esc(b.id.replace(/^GH-\d-/,''))}</b><span>${esc(lab)}</span>${permIds.includes(b.id)?'<em>perm</em>':''}</div>`};
   return `<div class="inf-beds">${bs.map(cell).join('')}</div>`}
+function stationItems(){
+  const rt=s=>{const m=/S0\d/.exec(s||'');return m&&INFRA.route[m[0]]?INFRA.route[m[0]]:''};
+  if(STATIONS.length)return STATIONS.map(s=>({name:s.name||s.id,meta:s.wid&&s.len?s.wid+' × '+s.len+' ft':'',route:rt(s.id)}));
+  return INFRA.bay5.stations.map(t=>{const [l,r]=t.split(' → '),p=l.split(' · ');return{name:p[0],meta:p.slice(1).join(' · '),route:r||''}})}
 function stationList(){
-  if(STATIONS.length)return STATIONS.map(s=>`<div class="inf-m">• ${esc(s.name||s.id)} · ${s.wid&&s.len?esc(s.wid)+' × '+esc(s.len)+' ft':''} <span class="mu">(${esc(s.id)})</span>${INFRA.route[(/S0\d/.exec(s.id)||[''])[0]]?' → '+esc(INFRA.route[/S0\d/.exec(s.id)[0]]):''}</div>`).join('');
-  return INFRA.bay5.stations.map(i=>`<div class="inf-m">• ${esc(i)}</div>`).join('')}
+  return `<ol class="inf-flow">${stationItems().map(i=>`<li><b>${esc(i.name)}</b>${i.meta?`<span class="mt">${esc(i.meta)}</span>`:''}${i.route?`<br><span class="rt">${esc(i.route)}</span>`:''}</li>`).join('')}</ol>`}
 function infraHtml(){
   const inUse=id=>BEDS.filter(b=>b.bay===id&&cohortOf(b.id)).length;
-  const bay=x=>`<div class="inf-bay"><div class="inf-h"><b>${esc(x.name)}</b><span class="inf-use">${inUse(x.id)} of ${x.beds} in use</span></div>
-    <div class="inf-t">${esc(x.type)}</div><div class="inf-m">${esc(x.climate)}</div><div class="inf-m">${x.beds} beds · ${esc(x.bed)} · ${x.sq.toLocaleString('en-US')} sq ft · ${esc(x.walk)}</div>
-    <div class="inf-lane"><b>Crop lanes:</b> ${esc(x.lanes)}</div>
-    ${bedList(x)}
-    ${x.perm.length?`<div class="inf-perm">${x.perm.map(p=>`<span class="inf-chip">Permanent · ${esc(p)}</span>`).join('')}</div>`:'<div class="inf-m">All rotational beds</div>'}</div>`;
-  const sv=INFRA.service, b5=INFRA.bay5;
+  const ids=INFRA.bays.map(x=>x.id),all=BEDS.filter(b=>ids.includes(b.bay)),cnt={};all.forEach(b=>{const s=state(b.id);cnt[s]=(cnt[s]||0)+1});
+  const have=all.length>0,n=k=>have?(cnt[k]||0):'–',attn=have?(cnt.UNVERIFIED||0)+(cnt.POST_HARVEST||0)+(cnt.EXCEPTION||0):'–';
+  const kpi=(l,v,s,c)=>`<div class="inf-kpi" style="--kc:${c||'var(--ln)'}"><small>${esc(l)}</small><b>${esc(v)}</b><span>${esc(s)}</span></div>`;
+  const top=INFRA.fp.map(f=>kpi(f[0],f[1],f[2])).join('')+kpi('In use',String(n('OCCUPIED')+(have?0:0)),'beds with a crop on them','#2E7D32')+kpi('Proposed',String(n('PROPOSED')),'waiting for approval','#E0A82E')+kpi('Available',String(n('AVAILABLE')),'free to assign','#7bb68a')+kpi('Needs attention',String(attn),'unverified, post-harvest or exception',attn>0?'#d9534f':'var(--ln)');
+  const legend=`<div class="inf-legend"><b>Bed status:</b>${[['Growing / occupied','#8FBF8A'],['Harvest ready','#2E7D32'],['Pre-planting','#D8CFAE'],['Proposed',INF_SC('PROPOSED')],['Available',INF_SC('AVAILABLE')],['Not verified',INF_SC('UNVERIFIED')],['Post-harvest',INF_SC('POST_HARVEST')],['Exception',INF_SC('EXCEPTION')]].map(([l,c])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>`;
+  const lanes=t=>{const i=t.indexOf(': '),lb=i>0?t.slice(0,i):'',rest=i>0?t.slice(i+2):t;return `<div class="inf-lanes">${lb?`<span class="lb">${esc(lb)}</span>`:''}${rest.split(', ').map(v=>`<span class="tg">${esc(v)}</span>`).join('')}</div>`};
+  const perm=x=>x.perm.length?`<div class="inf-permrow"><b>Permanent:</b>${x.perm.map(p=>{const q=p.split(' · ');return `<span class="inf-chip"><b>${esc(q[0].replace(/^GH-\d-/,''))}</b> ${esc(q.slice(2).join(' · ')||q[1]||'')}</span>`}).join('')}</div>`:'<div class="inf-none">All beds are rotational.</div>';
+  const bay=x=>{const u=inUse(x.id),pc=x.beds?Math.round(u/x.beds*100):0,zn=x.name.split(' · '),no=x.id.replace(/^GH-/,'');
+    return `<section class="inf-bay" style="--bc:${INF_BC[x.id]||'var(--ac)'}" aria-label="${esc(x.name)}">
+    <div class="inf-h"><div class="inf-no" aria-hidden="true">${esc(no)}</div><div class="inf-ttl"><b>${esc(zn[1]||x.name)}</b><span>Bay ${esc(no)} · ${esc(x.type)}</span></div><div class="inf-use"><b>${u}<small style="font-weight:600;color:var(--mu)"> / ${x.beds}</small></b>in use</div></div>
+    <div class="inf-bar" role="img" aria-label="${u} of ${x.beds} beds in use"><i style="width:${pc}%"></i></div>
+    <dl class="inf-spec"><dt>Climate</dt><dd>${esc(x.climate)}</dd><dt>Beds</dt><dd>${x.beds} beds · ${esc(x.bed)}</dd><dt>Area</dt><dd>${x.sq.toLocaleString('en-US')} sq ft</dd><dt>Aisle</dt><dd>${esc(x.walk)}</dd></dl>
+    ${lanes(x.lanes)}${bedList(x)}${perm(x)}</section>`};
+  const sv=INFRA.service,b5=INFRA.bay5,g=INFRA.guard.split(': ');
   return `<div class="inf-wrap">
-    <div class="inf-side dash"><b>${esc(sv.name)}</b><div class="inf-m">${esc(sv.size)}</div>${sv.items.map(i=>`<div class="inf-m">• ${esc(i)}</div>`).join('')}<div class="inf-m" style="margin-top:4px">${esc(sv.note)}</div></div>
-    <div class="inf-main"><div class="inf-fp">${esc(INFRA.footprint)}</div><div class="inf-grid">${INFRA.bays.map(bay).join('')}</div>
-      <div class="inf-key"><b>Code key:</b> ${INFRA.codes.map(c=>`<span><b>${esc(c[0])}</b> ${esc(c[1])}</span>`).join('')}</div>
-      <div class="inf-guard">${esc(INFRA.guard)}</div></div>
-    <div class="inf-side dash"><b>${esc(b5.name)}</b><span class="inf-chip planned">${esc(b5.status)}</span><div style="margin-top:6px">${stationList()}</div><div class="inf-m" style="margin-top:4px">Not selectable as a growing bed</div></div>
+    <div class="inf-top">${top}</div>
+    <div class="inf-main">${legend}<div class="inf-grid">${INFRA.bays.map(bay).join('')}</div>
+      <div class="inf-key"><b>Code key</b> ${INFRA.codes.map(c=>`<span><b>${esc(c[0])}</b> ${esc(c[1])}</span>`).join('')}</div>
+      <div class="inf-guard"><b>${esc(g.length>1?g[0]:'Note')}:</b> ${esc(g.length>1?g.slice(1).join(': '):INFRA.guard)}</div></div>
+    <aside class="inf-aside">
+      <div class="inf-card"><h3>${esc(b5.name)} <span class="inf-chip planned">${esc(b5.status)}</span></h3><div class="sub">Packing flow, intake to dispatch</div>${stationList()}<div class="inf-note">Not selectable as a growing bed.</div></div>
+      <div class="inf-card dash"><h3>${esc(sv.name)}</h3><div class="sub">${esc(sv.size)}</div><ul>${sv.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul><div class="inf-note">${esc(sv.note)}</div></div>
+    </aside>
   </div>`;
 }
 function drawMap(){const inf=S.board==='infra';el('infra').style.display=inf?'':'none';el('infra').innerHTML=inf?infraHtml():'';el('svg').style.display=inf?'none':'';['tb','vw','lg2'].forEach(i=>{const x=el(i);if(x)x.style.display=inf?'none':''});if(inf)return;let y=14,h='';BAYS.forEach(b=>{h+=`<text x="12" y="${y+8}" font-size="13" font-weight="600" fill="var(--tx)">${b[1]}</text>`;y+=16;
@@ -800,7 +843,14 @@ case'vall':{S.vsel=new Set(verifiableIds(b));break}
 case'vapply':case'vapplyall':{const ok=verifiableIds(b),ids=D.a=='vapplyall'?ok:[...(S.vsel||[])].filter(x=>ok.includes(x));if(!ids.length){toast('Nothing to verify');break}await api('verifyWork',{ids});S.vsel=new Set();toast('Verified '+ids.length+' step'+(ids.length>1?'s':''));await load();break}
 case'onemany':omOpen();break;case'queue':S.queue=true;break;case'theme':document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark';break;
 case'login':if(IS_DEMO){S.user=!S.user;toast(S.user?'Logged in':'Logged out')}else{if(S.tok)api('logout').catch(()=>{});S.tok=null;S.user=null;S.needLogin=true;try{sessionStorage.removeItem('gh')}catch(x){}}break;
-case'dologin':{const r=await api('login',{user:el('lu').value,pin:el('lp').value,app:'ranch_aab',device:navigator.userAgent});S.tok=r.token;S.user=r.user;S.needLogin=false;el('lp').value='';try{sessionStorage.setItem('gh',JSON.stringify({tok:r.token,user:r.user}))}catch(x){}await load();break}
+case'dologin':{if(S.loginBusy)break;const lb=el('lbtn'),lm=el('lmsg'),say=(x,bad)=>{if(!lm)return;lm.style.color=bad?'var(--danger,#b3261e)':'';lm.innerHTML=x?(bad?'':'<span class="spin"></span> ')+esc(x):''};
+if(!el('lp').value){say('Enter your PIN.',true);break}
+S.loginBusy=true;if(lb){lb.disabled=true;lb.textContent='Signing in...'}['lu','lp'].forEach(i=>{const x=el(i);if(x)x.disabled=true});say('Checking your PIN...');
+const slow=setTimeout(()=>say('Still working. The first sign-in after a pause can take up to 20 seconds.'),6000);
+try{const r=await api('login',{user:el('lu').value,pin:el('lp').value,app:'ranch_aab',device:navigator.userAgent});S.tok=r.token;S.user=r.user;S.needLogin=false;el('lp').value='';try{sessionStorage.setItem('gh',JSON.stringify({tok:r.token,user:r.user}))}catch(x){}
+clearTimeout(slow);if(lb)lb.textContent='Loading...';say('Signed in. Loading the board...');const slow2=setTimeout(()=>say('Signed in. Still loading the board, almost there...'),8000);try{await load()}finally{clearTimeout(slow2)}say('')}
+catch(err){say(err.message||'Could not sign in',true);throw err}
+finally{clearTimeout(slow);S.loginBusy=false;if(lb){lb.disabled=false;lb.textContent='Log in'}['lu','lp'].forEach(i=>{const x=el(i);if(x)x.disabled=false})}break}
 case'refresh':{toast('Refreshing the board…');const was=t.textContent;if(t.tagName=='BUTTON'){t.disabled=true;t.textContent='Refreshing…'}try{await load();toast('Refreshed at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'}))}finally{if(t.tagName=='BUTTON'){t.disabled=false;t.textContent=was}}break}
 case'wk':if(S.oneWM){S.crew=new Set([D.i])}else{S.crew.has(D.i)?S.crew.delete(D.i):S.crew.add(D.i)};break;case'allw':S.crew=new Set(WORKERS.map(w=>w.id));break;case'clrw':S.crew=new Set();break;case'when':S.when=+D.i;break;
 case'asgone':S.picked=[{act:D.i,crew:null}];S.multi=true;break;case'asgmany':S.multi=true;break;case'asgback':S.multi=false;S.oneWM=false;S.picked=[];break;

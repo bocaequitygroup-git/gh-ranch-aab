@@ -1549,7 +1549,7 @@ O.busy=true;O.err='';opHead();try{const r=await api('ghoSave',{rows});O.crops=r.
 /* ---- Generate cohorts from the operation plan (Manager). Backend: ghoGenPreview / ghoGenApply. Preview writes nothing. Generate writes each season year all-or-nothing and skips anything already created, so it is safe to re-run. The status line under the buttons shows progress (with seconds elapsed) and the final result. ---- */
 function opGenView(){const host=el('opgen'),O=S.op;if(!host||!O)return;const G=O.gen||(O.gen={busy:'',res:null,err:'',stale:false,applied:false,wrote:0,secs:0}),r=G.res,s=(r&&r.summary)||{},unsaved=Object.keys(O.edits).length>0;
 const canPrev=!G.busy&&!unsaved&&!O.busy&&!O.loading,canGo=!!r&&!r.blocked&&!G.stale&&!G.busy&&!unsaved&&!!s.cohorts&&!G.applied;
-const why=G.busy?'':unsaved?'Save the planner changes first.':!r&&!G.applied?'Run Preview first.':G.stale?'The plan changed or a generate failed. Preview again.':r&&r.blocked?'Fix the blocking error first, then preview again.':!G.applied&&!s.cohorts?'Nothing to generate.':'';
+const why=G.busy?'':unsaved?'Save the planner changes first.':!r&&!G.applied?'Run Preview first.':G.stale?'The plan changed or a generate failed. Preview again.':!G.applied&&r&&!s.cohorts?'Nothing to generate: every wave already has a cohort.':r&&r.blocked?'Fix the blocking error first, then preview again.':'';
 let status='';
 if(G.busy)status=`<div class="wn info" role="status" aria-live="polite"><b>Working...</b> ${esc(G.busy)} ${G.secs}s elapsed.</div>`;
 else if(G.err)status=`<div class="wn error" role="alert" style="white-space:pre-wrap">${esc(G.err)}</div>`;

@@ -1546,24 +1546,33 @@ if(o!==''&&!(Number.isInteger(on)&&on>=1&&on<=120)){O.err=c.name+': interval mus
 if(wn>0&&!st){O.err=c.name+': enter a first planting date for '+wn+' wave'+(wn>1?'s':'');opView();return}
 rows.push({id,start:st,waves:w,ovr:o})}
 O.busy=true;O.err='';opHead();try{const r=await api('ghoSave',{rows});O.crops=r.crops;O.edits={};if(O.sync&&O.sync.res)O.sync.stale=true;if(O.gen&&O.gen.res)O.gen.stale=true;toast('Saved '+rows.length+' crop'+(rows.length>1?'s':'')+' to Green House Operation')}catch(err){O.err=err.message}O.busy=false;opView()}
-/* ---- Generate cohorts from the operation plan (Manager). Backend: ghoGenPreview / ghoGenApply. Preview writes nothing. Generate writes each season year all-or-nothing (same writer as the season generator) and skips anything already created, so it is safe to re-run. ---- */
-function opGenView(){const host=el('opgen'),O=S.op;if(!host||!O)return;const G=O.gen||(O.gen={busy:'',res:null,err:'',stale:false,applied:false}),r=G.res,s=(r&&r.summary)||{},unsaved=Object.keys(O.edits).length>0;
-const canPrev=!G.busy&&!unsaved&&!O.busy&&!O.loading,canGo=!!r&&!r.blocked&&!G.stale&&!G.busy&&!unsaved&&!!s.cohorts;
-const why=G.busy?'':unsaved?'Save the planner changes first.':!r?'Run Preview first.':G.stale?'The plan changed or a generate failed. Preview again.':r.blocked?'Fix the blocking error first, then preview again.':!s.cohorts?'Nothing to generate.':'';
+/* ---- Generate cohorts from the operation plan (Manager). Backend: ghoGenPreview / ghoGenApply. Preview writes nothing. Generate writes each season year all-or-nothing and skips anything already created, so it is safe to re-run. The status line under the buttons shows progress (with seconds elapsed) and the final result. ---- */
+function opGenView(){const host=el('opgen'),O=S.op;if(!host||!O)return;const G=O.gen||(O.gen={busy:'',res:null,err:'',stale:false,applied:false,wrote:0,secs:0}),r=G.res,s=(r&&r.summary)||{},unsaved=Object.keys(O.edits).length>0;
+const canPrev=!G.busy&&!unsaved&&!O.busy&&!O.loading,canGo=!!r&&!r.blocked&&!G.stale&&!G.busy&&!unsaved&&!!s.cohorts&&!G.applied;
+const why=G.busy?'':unsaved?'Save the planner changes first.':!r&&!G.applied?'Run Preview first.':G.stale?'The plan changed or a generate failed. Preview again.':r&&r.blocked?'Fix the blocking error first, then preview again.':!G.applied&&!s.cohorts?'Nothing to generate.':'';
+let status='';
+if(G.busy)status=`<div class="wn info" role="status" aria-live="polite"><b>Working...</b> ${esc(G.busy)} ${G.secs}s elapsed.</div>`;
+else if(G.err)status=`<div class="wn error" role="alert" style="white-space:pre-wrap">${esc(G.err)}</div>`;
+else if(G.applied)status=`<div class="wn info" role="status"><b>&#10003; Done.</b> Wrote ${G.wrote} cohort${G.wrote==1?'':'s'} to SEASONAL_PLANNER, COHORT_PRODUCTION and BED_ASSIGNMENT. Running it again skips them.</div>`;
+else if(why)status=`<div class="mu">${why}</div>`;
 let body='';
-if(r){const tiles=`<div class="sygrid"><div class="syk"><b>${s.cohorts||0}</b><span>Cohorts to create</span></div><div class="syk"><b>${s.skipped||0}</b><span>Already exist (skipped)</span></div><div class="syk"><b>${s.crops||0}</b><span>Crops</span></div><div class="syk"><b>${(s.years||[]).map(esc).join(', ')||'-'}</b><span>Years</span></div></div>`;
+if(r&&!G.applied&&!G.busy){const tiles=`<div class="sygrid"><div class="syk"><b>${s.cohorts||0}</b><span>Cohorts to create</span></div><div class="syk"><b>${s.skipped||0}</b><span>Already exist (skipped)</span></div><div class="syk"><b>${s.crops||0}</b><span>Crops</span></div><div class="syk"><b>${(s.years||[]).map(esc).join(', ')||'-'}</b><span>Years</span></div></div>`;
 const rows=(r.plan||[]).filter(p=>p.waves.length||p.skipped.length).map(p=>`<tr><td>${esc(p.name)} <span class="mu">${esc(p.crop)}</span></td><td>${p.waves.map(w=>esc(w.date)+' on '+esc(w.bed)).join('<br>')||'-'}</td><td>${p.skipped.length}</td></tr>`).join('');
-body=`<div class="mu" style="margin-top:8px">${G.applied?'<b>Generated.</b> Running it again skips anything already created.':'<b>Preview only.</b> Nothing has been written.'}${s.first?' Planting dates '+esc(s.first)+' to '+esc(s.last)+'.':''}</div>${tiles}`+
+body=`<div class="mu" style="margin-top:8px"><b>Preview only.</b> Nothing has been written.${s.first?' Planting dates '+esc(s.first)+' to '+esc(s.last)+'.':''}</div>${tiles}`+
 (rows?`<div style="overflow-x:auto"><table class="sytb"><thead><tr><th>Crop</th><th>To create (planting date on bed)</th><th>Already exist</th></tr></thead><tbody>${rows}</tbody></table></div>`:'')+
 (r.warnings||[]).map(w=>`<div class="wn${w.level=='error'?' error':w.level=='info'?' info':''}"><b>${esc(w.code)}</b>: ${esc(w.msg)}</div>`).join('');}
-host.innerHTML=`<div class="sy"><div class="syhd"><div><h4>Generate cohorts from operation plan</h4><div class="mu">Writes one row per wave in this plan that does not exist yet to <b>SEASONAL_PLANNER</b> (planner), <b>COHORT_PRODUCTION</b> (cohort) and <b>BED_ASSIGNMENT</b> (bed assignment queue), all saved together or not at all. Preview writes nothing; running it again skips anything already there.</div></div><span class="row"><button class="btn o" data-a="opgprev" ${canPrev?'':'disabled'}>Preview</button><button class="btn" data-a="opgapply" ${canGo?'':'disabled'}>Generate</button></span></div>${G.err?`<div class="wn error" role="alert" style="white-space:pre-wrap">${esc(G.err)}</div>`:''}${G.busy?`<div class="mu" style="margin-top:6px">${G.busy}</div>`:why?`<div class="mu" style="margin-top:6px">${why}</div>`:''}${body}</div>`}
-async function opGen(dry){const O=S.op;if(!O)return;const G=O.gen||(O.gen={busy:'',res:null,err:'',stale:false,applied:false});if(G.busy)return;
+host.innerHTML=`<div class="sy"><div class="syhd"><div><h4>Generate cohorts from operation plan</h4><div class="mu">Writes one row per wave in this plan that does not exist yet to <b>SEASONAL_PLANNER</b> (planner), <b>COHORT_PRODUCTION</b> (cohort) and <b>BED_ASSIGNMENT</b> (bed assignment queue), all saved together or not at all. Preview writes nothing; running it again skips anything already there.</div></div><span class="row"><button class="btn o" data-a="opgprev" ${canPrev?'':'disabled'}>Preview</button><button class="btn" data-a="opgapply" ${canGo?'':'disabled'}>Generate</button></span></div>${status}${body}</div>`}
+async function opGen(dry){const O=S.op;if(!O)return;const G=O.gen||(O.gen={busy:'',res:null,err:'',stale:false,applied:false,wrote:0,secs:0});if(G.busy)return;
 if(Object.keys(O.edits).length){G.err='Save the planner changes first: generation reads the saved Green House Operation sheet.';opGenView();return}
-if(!dry){const r=G.res;if(!r||r.blocked||G.stale||!r.summary||!r.summary.cohorts)return;if(!confirm('Write '+r.summary.cohorts+' new cohort'+(r.summary.cohorts>1?'s':'')+' from the Operation Plan to the Seasonal Planner, Cohort Production and the Assignment queue?\n\n'+(r.summary.skipped?r.summary.skipped+' that already exist will be skipped.\n':'')+'Each season year is saved together or not at all.'))return}
-G.busy=dry?'Previewing... this can take a minute.':'Generating... this can take a minute.';G.err='';opGenView();
-try{const r=await arApi(dry?'ghoGenPreview':'ghoGenApply',{},true);G.res=r;G.stale=false;G.applied=!dry;if(!dry){toast('Cohorts generated');try{await load();all()}catch(x){}}}
-catch(err){G.err=err.message;if(dry)G.res=null;else G.stale=true}
-G.busy='';opGenView()}
+let want=0;
+if(!dry){const r=G.res;if(!r||r.blocked||G.stale||!r.summary||!r.summary.cohorts)return;want=r.summary.cohorts;if(!confirm('Write '+want+' new cohort'+(want>1?'s':'')+' from the Operation Plan to the Seasonal Planner, Cohort Production and the Assignment queue?\n\n'+(r.summary.skipped?r.summary.skipped+' that already exist will be skipped.\n':'')+'Each season year is saved together or not at all.'))return}
+G.busy=dry?'Previewing the plan. This can take up to a minute.':'Generating '+want+' cohort'+(want>1?'s':'')+' in three tabs. This can take up to a minute.';G.err='';G.secs=0;
+clearInterval(G.tick);G.tick=setInterval(()=>{G.secs++;opGenView()},1000);
+opGenView();const host=el('opgen');if(host)host.scrollIntoView({block:'nearest',behavior:'smooth'});
+try{const r=await arApi(dry?'ghoGenPreview':'ghoGenApply',{},true);G.res=r;G.stale=false;G.applied=!dry;
+if(!dry){G.wrote=want;toast('Generated '+want+' cohort'+(want>1?'s':''));try{await load();all()}catch(x){}}}
+catch(err){G.err=err.message;G.applied=false;if(dry)G.res=null;else G.stale=true}
+finally{clearInterval(G.tick);G.busy='';opGenView()}}
 /* ---- Sync from operation plan: Preview Sync (dryRun) -> Apply Sync. Backend: syncFromOperationPlan { dryRun }. Apply stays disabled until a preview has returned with no hard blocker and nothing in the planner has changed since. ---- */
 const OP_HARD=['OCC_NEW_CONFLICT','OCC_ERROR'];   /* warning codes that block Apply; invalid workbook data makes the backend stop with an error, which also leaves Apply disabled */
 const OP_CATS=[['ok','OK'],['positionUnverified','OK, position unverified'],['segmentConflict','Segment conflict'],['overBedLength','Over bed length'],['unknownBed','Unknown bed'],['permanent','Permanent'],['notCounted','Not counted'],['other','Other']],OP_BADCAT=['segmentConflict','overBedLength','unknownBed'];

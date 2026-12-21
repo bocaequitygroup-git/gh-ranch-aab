@@ -1574,7 +1574,7 @@ if(!dry){G.wrote=want;toast('Generated '+want+' cohort'+(want>1?'s':''));try{awa
 catch(err){G.err=err.message;G.applied=false;if(dry)G.res=null;else G.stale=true}
 finally{clearInterval(G.tick);G.busy='';opGenView()}}
 /* ---- Sync from operation plan: Preview Sync (dryRun) -> Apply Sync. Backend: syncFromOperationPlan { dryRun }. Apply stays disabled until a preview has returned with no hard blocker and nothing in the planner has changed since. ---- */
-const OP_HARD=['OCC_NEW_CONFLICT','OCC_ERROR'];   /* warning codes that block Apply; invalid workbook data makes the backend stop with an error, which also leaves Apply disabled */
+const OP_HARD=['OCC_NEW_CONFLICT','OCC_ERROR','FORMULA_MISSING'];   /* warning codes that block Apply; invalid workbook data makes the backend stop with an error, which also leaves Apply disabled */
 const OP_CATS=[['ok','OK'],['positionUnverified','OK, position unverified'],['segmentConflict','Segment conflict'],['overBedLength','Over bed length'],['unknownBed','Unknown bed'],['permanent','Permanent'],['notCounted','Not counted'],['other','Other']],OP_BADCAT=['segmentConflict','overBedLength','unknownBed'];
 const OP_TILES=[['updatedPlanner','Planner rows updated'],['updatedAssignments','Assignments updated'],['updatedCohorts','Cohorts updated'],['preservedApproved','Approved kept as-is'],['flaggedConflicts','Conflicts flagged'],['skippedShortfalls','Shortfalls skipped']];
 const opBlockers=r=>((r&&r.warnings)||[]).filter(w=>OP_HARD.includes(w.code));

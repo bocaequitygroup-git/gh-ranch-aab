@@ -410,7 +410,7 @@ ${ovPanel(cand)}</div>`}
    Required post-harvest (turnover) and pre-planting steps must all be completed and verified by a manager before planting. Every activity of those two phases is listed;
    steps that do not count yet (other planting method, already cleared at turnover, starts after turnover) are listed greyed with the reason. */
 const ovOk=(a,b)=>(['Pre-Planting','Harvest','Post-Harvest'].includes(a.phase)||a.req=='Yes')&&!(DONE[b]||[]).includes(a.name);
-/* Shared step: two or more workers on one activity. Each worker's finished portion is verified on its own; the other workers keep working. */
+/* Shared step: two or more workers on one activity. Each worker's finished portion is checked by the manager; the activity verifies once every portion is checked. */
 function shared(b,act){const done=(window.REVIEW||[]).filter(r=>r.bed==b&&r.act==act&&!r.verBy),open=tasksOf(b).filter(t=>t.act==act);
 return new Set([...done.map(r=>String(r.wid||r.worker)),...open.map(t=>String(t.w))]).size<2?null:{done,open}}
 /* the finished, unverified portions of one gate step (older servers send only the single logId) */
@@ -419,7 +419,7 @@ return String(g.status||'').toUpperCase()=='DONE'&&g.logId?[{logId:g.logId,worke
 function verifiableIds(b){const gi=gateInfo(b);return gi?[].concat(...gi.rows.map(r=>gatePorts(r).map(p=>String(p.logId)))):[]}
 function verifyPanelHtml(b){const gi=gateInfo(b);if(!gi)return'';const items=[];gi.rows.forEach(r=>gatePorts(r).forEach(p=>items.push({r,p})));if(!items.length)return'';
 const sel=S.vsel||new Set(),picked=items.filter(x=>sel.has(String(x.p.logId))).length;
-return `<div class="vpanel"><b>Verify completed work</b><div class="mu">${items.length} finished portion${items.length==1?'':'s'} waiting for your check. Each worker's portion is verified on its own, so you do not have to wait for the others. Tick the ones you checked, or verify all.</div>${items.map(({r,p})=>`<label class="vrow"><input type="checkbox" data-a="vsel" data-i="${esc(p.logId)}" ${sel.has(String(p.logId))?'checked':''}> <span>${esc(r.a.id)} ${esc(r.a.name)} <span class="mu">${esc(p.worker||'')}${p.end?' &middot; finished '+esc(fmT(p.end)):''}</span>${r.g&&r.g.open?` <span class="aw-chip info">${r.g.open} still working</span>`:''}</span></label><div class="row" style="margin:0 0 6px 24px"><button class="chip" data-a="pone" data-i="${esc(p.logId)}">Verify this portion</button></div>`).join('')}<div class="row"><button class="btn o" data-a="vall">Select all (${items.length})</button><button class="btn" data-a="vapply"${picked?'':' disabled'}>Verify selected (${picked})</button><button class="btn o" data-a="vapplyall">Verify all (${items.length})</button></div></div>`}
+return `<div class="vpanel"><b>Verify completed work</b><div class="mu">${items.length} finished portion${items.length==1?'':'s'} waiting for your check. Verify unlocks when every worker is done and checked. Tick the ones you checked, or verify all.</div>${items.map(({r,p})=>`<label class="vrow"><input type="checkbox" data-a="vsel" data-i="${esc(p.logId)}" ${sel.has(String(p.logId))?'checked':''}> <span>${esc(r.a.id)} ${esc(r.a.name)} <span class="mu">${esc(p.worker||'')}${p.end?' &middot; finished '+esc(fmT(p.end)):''}</span>${r.g&&r.g.open?` <span class="aw-chip info">${r.g.open} still working</span>`:''}</span></label><div class="row" style="margin:0 0 6px 24px"><button class="chip" data-a="pone" data-i="${esc(p.logId)}">Verify this portion</button></div>`).join('')}<div class="row"><button class="btn o" data-a="vall">Select all (${items.length})</button><button class="btn" data-a="vapply"${picked?'':' disabled'}>Verify selected (${picked})</button><button class="btn o" data-a="vapplyall">Verify all (${items.length})</button></div></div>`}
 function gateInfo(b){const c=cohortOf(b),s=c?c.stage:'';if(!['','PRE_PLANTING','HARVEST_COMPLETE','TERMINATED'].includes(s))return null;
 const bd=BEDS.find(x=>x.id==b),dn=DONE[b]||[],ov=OVR[b]||{},turn=s=='HARVEST_COMPLETE'||s=='TERMINATED',hist=HIST.some(x=>x.bed==b),gs=(GATES[b]||{steps:[]}).steps,
 phs=turn?(s=='TERMINATED'?['Post-Harvest','Pre-Planting']:['Harvest','Post-Harvest','Pre-Planting']):['Post-Harvest','Pre-Planting'];
@@ -769,17 +769,20 @@ const seg=`<div class="aw-seg"><button data-a="awv" data-i="activity" class="${v
    finished-but-unverified portion whenever it was dispatched a calendar day earlier than a co-worker's still-open
    task on the same activity (e.g. Jon finished Dec 17 while Lisa's still-open task was dispatched Dec 18) — the work
    is still outstanding and still needs a manager's verification either way, so it should never be hidden here. */
-const nrm=s=>String(s==null?'':s).toLowerCase().replace(/^\s*act[^:]*:\s*/,'').replace(/\s+/g,' ').trim();const RVb=(window.REVIEW||[]).filter(r=>r.bed==b);const finished=(a,L)=>{const gs=((GATES[b]||{}).steps)||[],gr=gs.find(x=>nrm(x.act)==nrm(a));return gr&&Array.isArray(gr.portions)?gr.portions.filter(p=>p.logId).map(p=>({id:p.logId,worker:p.worker,end:p.end,verBy:p.verified?(p.by||'verified'):''})):[]};
+const nrm=s=>String(s==null?'':s).toLowerCase().replace(/^\s*act[^:]*:\s*/,'').replace(/\s+/g,' ').trim();const RVb=(window.REVIEW||[]).filter(r=>r.bed==b);const finished=(a,L)=>{const gs=((GATES[b]||{}).steps)||[],gr=gs.find(x=>nrm(x.act)==nrm(a));return gr&&Array.isArray(gr.portions)?gr.portions.filter(p=>p.logId).map(p=>({id:p.logId,worker:p.worker,end:p.end,verBy:p.verified?(p.by||'verified'):'',ck:!!p.checked})):[]};
 let body;
 if(!T.length)body='<p class="mu">No task is assigned or running on this bed.</p>';
 else if(view=='activity'){const g={};T.forEach(t=>(g[t.act]=g[t.act]||[]).push(t));
-  body=Object.keys(g).map(a=>{const L=g[a],live=L.some(isLive),fn=finished(a,L),n=fn.length;
-    return `<div class="dc-act"><div class="h"><span>${esc(actLabelId(a))}</span><span class="aw-chip ${live||n?'ok':'warn'}">${live||n?'In progress':'Assigned'}${n?' &middot; '+n+' of '+(n+L.length)+' finished':''}</span></div>`
-    +fn.map(r=>`<div class="dc-w"><span>&#10003; ${esc(r.worker)} <span class="mu">&middot; finished ${esc(fmT(r.end))}</span></span><span>${r.verBy?'<span class="aw-chip ok">Verified</span>':'<span class="aw-chip warn">Finished, awaiting check</span> <button class="dc-mini" data-a="pone" data-i="${esc(r.id)}">Verify</button>'}</span></div>`).join('')
-    +L.map(t=>`<div class="dc-w"><span>&#10003; ${esc(nmW(t.w))} <span class="mu">&middot; ${esc(t.date||'')}${t.start?' &middot; started '+fmT(t.start):''}</span></span><span>${chip(t)}<button class="dc-mini" data-a="rt" data-i="${t.i}">Reassign</button><button class="dc-mini" data-a="dn" data-i="${t.i}">Close &amp; new</button></span></div>`).join('')+'</div>'}).join('')}
+  body=Object.keys(g).map(a=>{const L=g[a],live=L.some(isLive),fn=finished(a,L),n=fn.length,ck=fn.filter(r=>r.verBy||r.ck).length;
+    return `<div class="dc-act"><div class="h"><span>${esc(actLabelId(a))}</span><span class="aw-chip ${live||n?'ok':'warn'}">${live||n?'In progress':'Not started'}${(n+L.length)?' &middot; '+ck+' of '+(n+L.length)+' checked':''}</span></div>`
+    +fn.map(r=>`<div class="dc-w"><span>&#10003; ${esc(r.worker)} <span class="mu">&middot; finished ${esc(fmT(r.end))}</span></span><span>${r.verBy?'<span class="aw-chip ok">Verified</span>':r.ck?'<span class="aw-chip ok">Completed and checked</span>':'<span class="aw-chip warn">Completed, awaiting check</span> <button class="dc-mini" data-a="pone" data-i="${esc(r.id)}">Check portion</button>'}</span></div>`).join('')
+    +L.map(t=>`<div class="dc-w"><span>&#10003; ${esc(nmW(t.w))} <span class="mu">&middot; ${esc(t.date||'')}${t.start?' &middot; started '+fmT(t.start):''}</span></span><span>${rosterChip(t)}<button class="dc-mini" data-a="rt" data-i="${t.i}">Reassign</button><button class="dc-mini" data-a="dn" data-i="${t.i}">Close session</button></span></div>`).join('')+'</div>'}).join('')}
 else{const ids=[...new Set(T.map(t=>String(t.w)))];
   body=ids.map(id=>{const all=S.tasks.filter(t=>String(t.w)==id&&t.st!='DONE');
     return `<div class="aw-act"><div class="aw-h"><span>${esc(nmW(id))}</span><span class="mu">${all.length} open task${all.length==1?'':'s'}</span></div>${all.map(t=>`<div class="aw-w"><span>${t.bed==b?'<b>':''}${esc(t.bed)} ${esc(actLabelId(t.act))}${t.bed==b?'</b>':''}</span>${chip(t)}</div>`).join('')}</div>`}).join('')}
+/* CLOSE LABEL (decided): every board and the manager app say "Close session" for closing one worker's session. Do not use "Close task" or "Close &amp; new" for this action. */
+/* Roster state for a worker on a shared activity: In progress / In progress &middot; paused / Not started. */
+const rosterChip=t=>{if(!isLive(t))return'<span class="aw-chip info">Not started</span>';const p=!!t.pr||String(t.st).toUpperCase()=='PAUSED';return `<span class="aw-chip ${p?'warn':'ok'}">${p?'In progress &middot; paused':'In progress'}${t.mins!==''&&t.mins!=null?' &middot; '+t.mins+' min':''}</span>`};
 const chipOf=x=>{const r=(window.REVIEW||[]).find(z=>z.bed==b&&z.act==x.act&&z.end&&x.at&&Math.abs(z.end-x.at)<3e5);return r&&r.verBy?'<span class="aw-chip ok">Verified</span>':T.some(t=>t.act==x.act)?'<span class="aw-chip warn">Portion complete</span>':'<span class="aw-chip info">Complete</span>'};
 const rec=RECENT.filter(x=>x.bed==b).slice(0,3).map(x=>`<div class="row sp" style="padding:2px 0"><span>${esc(actLabelId(x.act))} &middot; ${esc(x.w)}</span><span>${chipOf(x)} <span class="mu">${fmT(x.at)}</span></span></div>`).join('');
 return `<div class="card aw-box"><b>Active dispatches on ${esc(b)}</b>${T.length?seg:''}<div class="mu" style="font-size:11px;margin-bottom:6px">Review rows received for ${esc(b)}: ${RVb.length} (unverified ${RVb.filter(r=>!r.verBy).length})</div>${body}${rec?`<div class="mu" style="margin:8px 0 2px;font-weight:700">Recently completed</div>${rec}`:''}</div>`}
@@ -907,7 +910,7 @@ if(D.f)S.filt=D.f;else if(D.v)S.view=D.v;else if(D.b){S.sel=D.b;S.queue=false;S.
 if(!IS_DEMO&&!S.needLogin&&S.user)quietLoad().then(ok=>{if(ok&&S.sel==D.b)all()});   // open a bed with whatever is in hand, then quietly pull the latest so a task a worker just finished elsewhere doesn't still read as active
 }else if(D.t){S.tab=D.t;S.multi=false}else if(D.c)S.cat=D.c;
 else try{if(WR.has(D.a)){if(S.busy)return;S.busy=true;if(t.tagName=='BUTTON'){t.dataset.txt=t.textContent;t.disabled=true;t.textContent='Working...'}}S.nxErr='';switch(D.a){case'close':S.sel=null;S.queue=false;S.oneWM=false;break;
-case'pone':{const z=(window.REVIEW||[]).find(x=>x.id==D.i),v=z&&(!z.multi||z.verifiable);await api(v?'verifyWork':'checkPortion',{ids:[D.i]});toast(v?'Verified':'Portion checked');await load();break}
+case'pone':{const z=(window.REVIEW||[]).find(x=>x.id==D.i),v=!(z&&z.multi);const out=await api(v?'verifyWork':'checkPortion',{ids:[D.i]});toast(v?'Verified':(out&&out.verified?'Portion checked. Activity verified.':'Portion checked'));await load();break}
 case'pchk':{await api('checkPortion',{ids:[D.i]});toast('Portion checked');await load();break}
 case'vsel':{S.vsel=S.vsel||new Set();const k=String(D.i);S.vsel.has(k)?S.vsel.delete(k):S.vsel.add(k);break}
 case'vall':{S.vsel=new Set(verifiableIds(b));break}
@@ -1720,7 +1723,7 @@ finally{btn.disabled=false;btn.textContent='Shortfall crop'}};
 (()=>{
 /* Manager Review Board. Same structure as the open-field board (ranch_aab):
  *  - Multi-worker approvals: work done by 2+ workers on the same bed + activity + day is ONE row, with workers who are still working listed
- *    as open portions. Each worker's finished portion is verified on its own (verifyWork with that portion's id); nobody waits for the others
+ *    as open portions. Each worker's finished portion is checked by the manager; the activity verifies once every portion is checked
  *    and no session is closed.
  *  - Single-worker & maintenance: one worker, Verify.
  *  - Required activities: the gate steps that unlock a bed (this is greenhouse-specific; open field has no gates).
@@ -1802,16 +1805,16 @@ function statusChip(r){const st=(c,i,t)=>`<span class="rb-st ${c}">${ico(i)}<spa
   if(r.state==='open'){const L=MR_LABEL[r.openSt]||[r.openSt,'info'];return st(L[1],'clock',esc(L[0]).replace(', ',',<br>'))}
   return({toverify:st('warn','clock','To verify'),working:st('info','clock','Others<br>working'),verified:st('ok','checkc','Verified')})[r.state]||''}
 function bodyCell(r){
-  if(r.group){const prog=`${r.done} of ${r.total} verified${r.need?` <span class="rb-need">\u00b7</span> <b class="rb-need">${r.need} need${r.need===1?'s':''} your verification</b>`:''}${r.nOpen?` <span class="rb-need">\u00b7</span> ${r.nOpen} still working`:''}`;
-    return `<div class="rb-who">${esc(r.workers.join(', '))}</div><div class="rb-prog">${ico('checkc')}<span>${prog}</span><button class="rb-link" data-mr="open" data-k="${esc(r.key)}">${MR.open[r.key]?'Hide portions \u25B4':(r.state==='verified'?'Show portions':'Verify portions')+' \u25BE'}</button></div>`}
+  if(r.group){const prog=`${r.ports.filter(p=>p.verified||p.checked).length} of ${r.total} checked${r.need?` <span class="rb-need">\u00b7</span> <b class="rb-need">${r.need} need${r.need===1?'s':''} your verification</b>`:''}${r.nOpen?` <span class="rb-need">\u00b7</span> ${r.nOpen} still working`:''}${r.allDone?'':' <br><span class="rb-sub">Verify unlocks when every worker is done and checked.</span>'}`;
+    return `<div class="rb-who">${esc(r.workers.join(', '))}</div><div class="rb-prog">${ico('checkc')}<span>${prog}</span><button class="rb-link" data-mr="open" data-k="${esc(r.key)}">${MR.open[r.key]?'Hide portions \u25B4':(r.state==='verified'?'Show portions':'Check portions')+' \u25BE'}</button></div>`}
   const x=r.item||{},bits=[];if(x.qty)bits.push(x.qty);if(x.notes)bits.push(x.notes);
   const fin=r.state==='toverify'&&x.end?`<div class="rb-who">Finished ${esc(when(x.end))}</div>`:r.state==='open'?`<div class="rb-who">${r.workers.length?esc(r.workers[0]):'No worker yet'}</div>`:'';
   return fin+(bits.length?`<div class="rb-sub" title="${esc(bits.join(' \u00b7 '))}">${esc(bits.join(' \u00b7 '))}</div>`:'')}
 function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';return esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')}
 function actCell(r){
   if(r.tab==='required'){return r.state==='verified'?`Verified${r.by?' by '+esc(r.by):''}`:r.can?`<button class="rb-review" data-mr="reqver" data-k="${esc(r.key)}">${ico('check')}<span>Verify</span></button>`:''}
-  if(r.group&&r.state==='verified')return'<span class="rb-sub">All portions verified.</span>';
-  if(r.group&&!r.pending)return'<span class="rb-sub">Verified so far. Waiting for the other workers to finish.</span>';
+  if(r.group&&r.state==='verified')return'<span class="rb-sub">All portions checked and verified.</span>';
+  if(r.group&&!r.pending)return'<span class="rb-sub">Waiting for the other workers to finish.</span>';
   if(r.pending)return`<button class="rb-review ${MR.focus===r.key?'on':''}" data-mr="focus" data-k="${esc(r.key)}" aria-pressed="${MR.focus===r.key}">${ico('check')}<span>Review</span></button>`;
   const x=r.item||{};
   if(x.pcBy&&x.pcBy!==x.verBy)return`Verified by ${esc(x.verBy)} (${esc(when(x.verAt))})<div class="rb-sub">Checked by ${esc(x.pcBy)} (${esc(when(x.pcAt))})</div>`;
@@ -1824,7 +1827,7 @@ function trRow(r,prev){
   const sid=r.key;
   const sel=pick?`<input type="checkbox" data-mr="sel" data-k="${esc(sid)}" ${MR.sel.has(sid)?'checked':''} aria-label="Select for verification">`:'';
   let detail='';
-  if(r.group&&MR.open[r.key])detail=`<tr class="det" style="--rbc:${c}"><td colspan="5">${r.ports.map(p=>`<div class="row sp" style="padding:3px 0"><span><b>${esc(p.name)}</b> <span class="mu">${p.open?esc(p.st):(p.min?esc(p.min)+' min \u00b7 ':'')+'finished '+esc(when(p.end))}</span></span><span class="row">${p.open?'<span class="rb-chip">Still working</span>':p.verified?`<span class="rb-chip">Verified${p.by?' by '+esc(p.by):''}</span>`:p.checked?'<span class="rb-chip">Checked</span>':`<span class="rb-chip warn">Needs your verification</span><button class="rb-mini" data-mr="pone" data-k="${esc(r.key)}" data-i="${esc(p.id)}">Check</button>`}</span></div>`).join('')}</td></tr>`;
+  if(r.group&&MR.open[r.key])detail=`<tr class="det" style="--rbc:${c}"><td colspan="5">${r.ports.map(p=>`<div class="row sp" style="padding:3px 0"><span><b>${esc(p.name)}</b> <span class="mu">${p.open?esc(p.st):(p.min?esc(p.min)+' min \u00b7 ':'')+'finished '+esc(when(p.end))}</span></span><span class="row">${p.open?'<span class="rb-chip">'+(p.st==='Assigned'?'Not started':p.st==='Paused'?'In progress \u00b7 paused':'In progress')+'</span>':p.verified?`<span class="rb-chip">Verified${p.by?' by '+esc(p.by):''}</span>`:p.checked?'<span class="rb-chip ok">Completed and checked</span>':`<span class="rb-chip warn">Completed, awaiting check</span><button class="rb-mini" data-mr="pone" data-k="${esc(r.key)}" data-i="${esc(p.id)}">Check portion</button>`}</span></div>`).join('')}</td></tr>`;
   return`<tr class="h ${cls}" style="--rbc:${c}"><td class="stc" rowspan="2">${statusChip(r)}</td><td colspan="4"><div class="rb-actrow">${sel}<span class="rb-dot"></span><b>${actHtml(actLabelId(r.act))}</b>${r.bed?`<span class="rb-bed">${esc(r.bed)}</span>`:''}${durBadge(r.group?{min:r.item.min}:r.item)}</div></td></tr>
   <tr class="b ${cls}" style="--rbc:${c}"><td class="w">${bodyCell(r)}</td>${locCell(r,prev)}<td class="w">${workerCell(r)}</td><td class="w">${actCell(r)}</td></tr>${detail}`}
 function th(k,l){return`<th data-mr="sort" data-k="${k}" title="Sort">${l}${MR.sortK===k?(MR.sortDir>0?' \u25B2':' \u25BC'):''}</th>`}
@@ -1885,9 +1888,9 @@ function draw(){
   const keep=mrbox.scrollTop,T=tabRows(),n=t=>waitingN(T[t]),total=n('required')+n('multi')+n('single'),v=view(MR.tab,T);
   const cnt={required:n('required'),multi:n('multi'),single:n('single'),history:T.history.length};
   const policy={required:'The required gate steps on each bed (the steps that unlock planting or release). Verify them here or on the bed.',
-    multi:"Work done by two or more workers on the same bed and activity. Verify each worker's portion on its own as soon as they finish. Workers still working keep their sessions and are verified when they finish.",
+    multi:"Work done by two or more workers on the same bed and activity. Check each worker's portion as they finish. Workers still working keep their sessions. The activity verifies automatically once every portion is checked.",
     single:'Work done by one worker. Verifying is logged with your name and the time.',history:'Everything verified in the last 30 days, newest first.'}[MR.tab];
-  const subtitle={required:'Verify the steps that unlock each bed',multi:'Verify each worker\u2019s portion of shared activities',single:'Verify single-worker work and maintenance',history:'Everything verified, newest first'}[MR.tab];
+  const subtitle={required:'Verify the steps that unlock each bed',multi:'Check each worker\u2019s portion; the activity verifies once every portion is checked',single:'Verify single-worker work and maintenance',history:'Everything verified, newest first'}[MR.tab];
   const scope=(MR.tab==='history'||MR.tab==='required')?policy:(MR.dFrom||MR.dTo?'Showing the dates you picked.':'Showing what is waiting plus work checked in the last '+ACTIVE_DAYS+' days.')+(MR.fBay?' Bay: '+bayLabel(MR.fBay)+'.':'');
   const empty=v.all.length?'No items match the filters. <button class="rb-mini" data-mr="reset">Clear filters</button>'
     :{required:'No required steps on any bed right now.',multi:'No multi-worker activities need verification.',single:'Nothing waiting. Single-worker work from the last '+ACTIVE_DAYS+' days appears here.',history:'No verified work in the last 30 days.'}[MR.tab];

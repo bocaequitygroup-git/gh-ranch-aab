@@ -1797,7 +1797,15 @@ function allRows(){
     })});
   return out}
 window.tabRows=tabRows;
-function tabRows(){const a=allRows();return{required:reqRows().filter(q=>!a.some(r=>r.group&&r.state!=='verified'&&r.bed===q.bed&&r.act===q.act)),multi:a.filter(r=>r.tab==='multi'),single:a.filter(r=>r.tab==='single'),history:a.filter(r=>!r.pending&&r.state==='verified'&&!r.group),all:a}}
+/* Required tab, shared steps: every worker on the step is listed (finished and still working), the same way a shared activity
+   shows everywhere else. A step with a finished portion uses the shared (multi-worker) row itself, so Check portion and Verify work from here too. */
+function requiredRows(a){const nmW=id=>{const w=(typeof WORKERS!=='undefined'?WORKERS:[]).find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
+  return reqRows().map(q=>{const g=a.find(r=>r.group&&r.state!=='verified'&&r.bed===q.bed&&r.act===q.act);if(g)return g;
+    const ot=tasksOf(q.bed).filter(t=>t.act==q.act),names=[...new Set(q.workers.concat(ot.map(t=>nmW(t.w))))];if(names.length<2)return Object.assign(q,{workers:names});
+    if(!ot.length||q.can||q.state==='verified')return Object.assign(q,{workers:names,multi:true});
+    const ports=ot.map(t=>{const u=String(t.st).toUpperCase();return{id:'open|'+t.i,name:nmW(t.w),wid:t.w,open:true,verified:false,by:'',st:u==='PAUSED'?'Paused':(['ACTIVE','IN_PROGRESS'].includes(u)||t.pr)?'In progress':'Assigned'}});
+    return Object.assign(q,{group:true,multi:true,ports,need:0,nOpen:ports.length,done:0,total:ports.length,workers:ports.map(p=>p.name),item:{min:''},allDone:false,ready:false})})}
+function tabRows(){const a=allRows();return{required:requiredRows(a),multi:a.filter(r=>r.tab==='multi'),single:a.filter(r=>r.tab==='single'),history:a.filter(r=>!r.pending&&r.state==='verified'&&!r.group),all:a}}
 function filt(rows){const q=MR.q.trim().toLowerCase(),f=MR.dFrom?new Date(MR.dFrom+'T00:00:00').getTime():0,t=MR.dTo?new Date(MR.dTo+'T23:59:59.999').getTime():0;
   const inDate=r=>(!f&&!t)||(r.pending&&!r.whenMs)||(r.whenMs&&(!f||r.whenMs>=f)&&(!t||r.whenMs<=t));
   return rows.filter(r=>(!MR.fBay||r.bay===MR.fBay)&&(!MR.fGrp||r.grp===MR.fGrp)&&(!MR.fWorker||r.workers.indexOf(MR.fWorker)>=0)
@@ -1896,7 +1904,7 @@ function pager(v){if(v.f.length<=PAGE)return`<div class="rb-pager"><span>${v.f.l
   const a=v.p*PAGE+1,b=Math.min(v.f.length,(v.p+1)*PAGE);
   return`<div class="rb-pager"><span>${a}\u2013${b} of ${v.f.length}</span><button class="rb-mini" data-mr="pg" data-d="-1" ${v.p?'':'disabled'}>\u2039 Prev</button><span>Page ${v.p+1} of ${v.pages}</span><button class="rb-mini" data-mr="pg" data-d="1" ${v.p<v.pages-1?'':'disabled'}>Next \u203A</button></div>`}
 function draw(){
-  const keep=mrbox.scrollTop,T=tabRows(),n=t=>waitingN(T[t]),total=n('required')+n('multi')+n('single'),v=view(MR.tab,T);
+  const keep=mrbox.scrollTop,T=tabRows(),n=t=>waitingN(T[t]),total=n('required')-waitingN(T.required.filter(r=>r.group&&r.tab==='multi'))+n('multi')+n('single'),v=view(MR.tab,T);
   const cnt={required:n('required'),multi:n('multi'),single:n('single'),history:T.history.length};
   const policy={required:'The required gate steps on each bed (the steps that unlock planting or release). Verify them here or on the bed.',
     multi:"Work done by two or more workers on the same bed and activity. Check each worker's portion as they finish. Workers still working keep their sessions. The activity verifies automatically once every portion is checked.",
@@ -1906,7 +1914,7 @@ function draw(){
   const empty=v.all.length?'No items match the filters. <button class="rb-mini" data-mr="reset">Clear filters</button>'
     :{required:'No required steps on any bed right now.',multi:'No multi-worker activities need verification.',single:'Nothing waiting. Single-worker work from the last '+ACTIVE_DAYS+' days appears here.',history:'No verified work in the last 30 days.'}[MR.tab];
   const table=v.f.length?`<div class="rb-wrap"><table class="rb-tbl"><thead><tr>${th('status','Status')}${th('activity','Activity')}${th('bed','Location &amp; Cohort')}${th('worker','Worker')}${th('when','Manager action \u00b7 time')}</tr></thead><tbody>${v.rows.map((r,i)=>trRow(r,v.rows[i-1])).join('')}</tbody></table></div>${pager(v)}`:`<div class="mu" style="padding:10px 0">${empty}</div>`;
-  const sp=(MR.tab==='multi'||MR.tab==='single')?side(T[MR.tab]):'';
+  const sp=MR.tab!=='history'?side(T[MR.tab]):'';
   mrbox.innerHTML=`<div class="rbx-head"><div><div class="rbx-title">Manager Review Board</div><div class="rbx-sub">${esc(subtitle)}</div></div>
     <div class="rbx-x"><span class="rbx-count ${total?'':'ok'}" title="Waiting for your review">${total}</span><button class="btn o" data-mr="close">Close</button></div></div>
     ${window.REVIEW_OK===false?'<div class="wn error">The deployed Code_GH.gs does not send the review list yet. Deploy the new version, then press Refresh.</div>':''}
@@ -1930,7 +1938,7 @@ function selectedIds(all){const T=tabRows();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mrev]');if(!b)return;
   if(IS_DEMO)return toast('Manager review needs the connected workbook');
   if(!canGen())return toast('Manager review is for the Manager role');
-  MR.msg='';resetView();{const T0=tabRows();MR.tab=T0.required.some(r=>r.can)?'required':T0.multi.some(r=>r.pending)?'multi':T0.single.some(r=>r.pending)?'single':'multi'}mrov.style.display='flex';draw()});
+  MR.msg='';resetView();{const T0=tabRows();MR.tab=T0.required.some(r=>r.can)?'required':T0.multi.some(r=>r.pending)?'multi':T0.single.some(r=>r.pending)?'single':'multi';T0.required.forEach(r=>{if(r.group)MR.open[r.key]=true})}mrov.style.display='flex';draw()});
 mrbox.addEventListener('click',async e=>{const t=e.target.closest('[data-mr]');if(!t||MR.busy)return;const a=t.dataset.mr,k=t.dataset.k;
   if(['q','fw','df','dt'].indexOf(a)>=0)return;
   if(a==='close'){mrov.style.display='none';return}

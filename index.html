@@ -905,8 +905,11 @@ box.innerHTML=`<div class="row sp"><b style="font-size:16px">Season planning</b>
 <div class="row"><button class="btn o" data-a="genprev" id="gprev">Preview</button><button class="btn" data-a="gengo" id="ggo" disabled>Generate</button><span class="mu" id="gmsg" role="status">${g.res?'':'Run Preview to enable Generate.'}</span></div>
 <div id="gres">${g.res?genRes(g.res):''}</div>`;genStatus()}
 function drawGenView(){const o=el('ov2'),g=S.gen;o.style.display=g?'flex':'none';if(g&&g.render){g.render=false;drawGen();if(g.fresh){g.fresh=false;const x=el('g-year');if(x)x.focus()}}}
+/* Show any uncaught error on the page (a bed that fails to open otherwise fails silently). */
+window.addEventListener('error',e=>{try{toast('Error: '+(e.message||e.error)+(e.lineno?' (line '+e.lineno+')':''))}catch(x){}});
+window.addEventListener('unhandledrejection',e=>{try{toast('Error: '+((e.reason&&e.reason.message)||e.reason))}catch(x){}});
 document.addEventListener('click',async e=>{const pl0=el('pl');if(pl0)S.psc=pl0.scrollTop;const ov0=el('ovr');if(ov0)S.ovWhy=ov0.value;const t=e.target.closest('[data-a],[data-f],[data-v],[data-b],[data-t],[data-c]');if(!t)return;const D=t.dataset,b=S.sel,c=b&&cohortOf(b);
-if(D.f)S.filt=D.f;else if(D.v)S.view=D.v;else if(D.b){S.sel=D.b;S.queue=false;S.tab=notReady(D.b)?'Required':'Overview';S.multi=false;S.picked=[];S.extra=new Set();S.cat='ALL';S.ovSet=new Set();S.ovWhy='';if(S.oneWM){S.tab='Activity';S.multi=true}
+if(D.f)S.filt=D.f;else if(D.v)S.view=D.v;else if(D.b){let bedTab='Overview';try{bedTab=notReady(D.b)?'Required':'Overview'}catch(err){console.error('notReady',D.b,err);toast('Could not check '+D.b+': '+err.message)}S.sel=D.b;S.queue=false;S.tab=bedTab;S.multi=false;S.picked=[];S.extra=new Set();S.cat='ALL';S.ovSet=new Set();S.ovWhy='';if(S.oneWM){S.tab='Activity';S.multi=true}
 if(!IS_DEMO&&!S.needLogin&&S.user)quietLoad().then(ok=>{if(ok&&S.sel==D.b)all()});   // open a bed with whatever is in hand, then quietly pull the latest so a task a worker just finished elsewhere doesn't still read as active
 }else if(D.t){S.tab=D.t;S.multi=false}else if(D.c)S.cat=D.c;
 else try{if(WR.has(D.a)){if(S.busy)return;S.busy=true;if(t.tagName=='BUTTON'){t.dataset.txt=t.textContent;t.disabled=true;t.textContent='Working...'}}S.nxErr='';switch(D.a){case'close':S.sel=null;S.queue=false;S.oneWM=false;break;

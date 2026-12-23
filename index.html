@@ -1745,7 +1745,7 @@ const num=v=>{const t=+v;return isFinite(t)?t:0};
 const when=v=>v?new Date(v).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
 const iso=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const bayOf=r=>r.bay||String(r.bed||'').replace(/-[A-Za-z]\d+$/,'');
-const bayLabel=id=>{const b=(typeof BAYS!=='undefined'?BAYS:[]).find(x=>x[0]===id);return b?String(b[1]).split(' ').slice(0,2).join(' '):id};
+const bayLabel=id=>{const b=(typeof BAYS!=='undefined'?BAYS:[]).find(x=>x[0]===id);if(!b)return id;const m=String(b[1]).match(/\d+/);return m?'Bay '+m[0]:String(b[1]).split(' ').slice(0,2).join(' ')};
 const color=n=>{let h=0;const k=String(n||'');for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;return PAL[h%PAL.length]};
 const actHtml=a=>{const m=/^(ACT_\d+)\s*[:\u00b7-]?\s*(.*)$/i.exec(String(a||''));return m?`${esc(m[1])} <span class="rb-sep">\u00b7</span> ${esc(m[2])}`:esc(a)};
 const cropOf=c=>String(c||'').split('-')[0];

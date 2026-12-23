@@ -1385,7 +1385,7 @@ if(w!==''&&!(Number.isInteger(wn)&&wn>=0&&wn<=O.maxWaves)){O.err=c.name+': waves
 if(o!==''&&!(Number.isInteger(on)&&on>=1&&on<=120)){O.err=c.name+': interval must be whole days from 1 to 120 (or blank)';opView();return}
 if(wn>0&&!st){O.err=c.name+': enter a first planting date for '+wn+' wave'+(wn>1?'s':'');opView();return}
 rows.push({id,start:st,waves:w,ovr:o})}
-O.busy=true;O.err='';opHead();try{const r=await api('ghoSave',{rows});O.crops=r.crops;O.edits={};if(O.sync&&O.sync.res)O.sync.stale=true;if(O.gen&&O.gen.res)O.gen.stale=true;toast('Saved '+rows.length+' crop'+(rows.length>1?'s':'')+' to Green House Operation')}catch(err){O.err=err.message}O.busy=false;opView()}
+O.busy=true;O.err='';opHead();const P=opPop('Save planner');try{const r=await api('ghoSave',{rows});P.done('Saved '+rows.length+' crop(s) to Green House Operation.');O.crops=r.crops;O.edits={};if(O.sync&&O.sync.res)O.sync.stale=true;if(O.gen&&O.gen.res)O.gen.stale=true;toast('Saved '+rows.length+' crop'+(rows.length>1?'s':'')+' to Green House Operation')}catch(err){O.err=err.message;P.fail(err.message)}O.busy=false;opView()}
 /* ---- Generate cohorts from the operation plan (Manager). Backend: ghoGenPreview / ghoGenApply. Preview writes nothing. Generate writes each season year all-or-nothing and skips anything already created, so it is safe to re-run. The status line under the buttons shows progress (with seconds elapsed) and the final result. ---- */
 function opGenView(){const host=el('opgen'),O=S.op;if(!host||!O)return;opLayoutView(host);const G=O.gen||(O.gen={busy:'',res:null,err:'',stale:false,applied:false,wrote:0,secs:0}),r=G.res,s=(r&&r.summary)||{},unsaved=Object.keys(O.edits).length>0;
 const canPrev=!G.busy&&!unsaved&&!O.busy&&!O.loading,canGo=!!r&&!r.blocked&&!G.stale&&!G.busy&&!unsaved&&!!s.cohorts&&!G.applied;
@@ -1405,9 +1405,18 @@ host.innerHTML=`<div class="sy"><div class="syhd"><div><h4>Generate cohorts from
 function opLayoutView(after){let h=el('oplay');if(!h){h=document.createElement('div');h.id='oplay';after.parentNode.insertBefore(h,after)}
 const Y=S.op.lay||(S.op.lay={}),r=Y.res,rows=(r&&r.rows)||[],off=Y.busy?'disabled':'';
 h.innerHTML=`<div class="sy"><h4>Bed layout (confirm before generating cohorts)</h4><div class="mu">Uses the saved plan. Generate, adjust beds, then Confirm.</div><button ${off} onclick="opLayout('layoutLoad')">Show</button> <button ${off} onclick="opLayout('layoutGenerate')">Generate layout</button> <button ${off||!rows.some(x=>x.status!=='CONFIRMED')?'disabled':''} onclick="if(confirm('Confirm every row of the layout?'))opLayout('layoutConfirm')">Confirm layout</button>${Y.busy?' <b>Working...</b>':''}${Y.err?`<div class="wn error">${esc(Y.err)}</div>`:''}${((r&&r.skipped)||[]).map(m=>`<div class="wn">${esc(m)}</div>`).join('')}${r?`<div style="overflow:auto;max-height:360px"><table class="sytb"><thead><tr><th>Cohort</th><th>Planting</th><th>Bed</th><th>Ft</th><th>Status</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.date)}</td><td>${x.done?esc(x.bed):`<select ${off} onchange="opLayout('layoutModify',{id:'${esc(x.id)}',bed:this.value})">${r.beds.map(b=>`<option${b===x.bed?' selected':''}>${esc(b)}</option>`).join('')}</select>`}</td><td>${esc(String(x.ft))}</td><td>${x.done?'Cohort created':esc(x.status)}</td></tr>`).join('')||'<tr><td colspan="5">No layout yet.</td></tr>'}</tbody></table></div>`:''}</div>`}
+/* Progress pop-up: elapsed time while the server works, then the result and an OK button. */
+function opPop(title){let d=el('oppop');if(!d){d=document.createElement('dialog');d.id='oppop';d.style.cssText='width:min(420px,90vw);border:1px solid #8886;border-radius:12px;padding:20px;background:Canvas;color:CanvasText';d.addEventListener('cancel',e=>{if(d.dataset.busy)e.preventDefault()});document.body.appendChild(d)}
+d.innerHTML='<h4 style="margin:0 0 10px"></h4><progress style="width:100%"></progress><div role="status" aria-live="polite" style="margin:10px 0;white-space:pre-wrap;max-height:50vh;overflow:auto">Working... 0s</div><div style="text-align:right"><button type="button" disabled>OK</button></div>';
+const q=x=>d.querySelector(x),msg=q('div[role=status]'),ok=q('button');q('h4').textContent=title;d.dataset.busy='1';ok.onclick=()=>d.close();if(!d.open)d.showModal();
+let n=0;clearInterval(d.tick);d.tick=setInterval(()=>{msg.textContent='Working... '+(++n)+'s'},1000);
+const end=(mark,text)=>{clearInterval(d.tick);delete d.dataset.busy;q('progress').remove();msg.textContent=mark+' '+text+'\n('+n+'s)';ok.disabled=false;ok.focus()};
+return{done:t=>end('\u2713 Done.',t),fail:t=>end('\u2717 Not completed.',t)}}
+async function opReload(){const P=opPop('Operation planner');await opLoad();S.op&&S.op.err?P.fail(S.op.err):P.done('The planner is loaded.')}
 async function opLayout(action,body){const O=S.op,Y=O.lay;if(Y.busy)return;if(Object.keys(O.edits).length){Y.err='Save the planner changes first.';opGenView();return}
 Y.busy=true;Y.err='';opGenView();
-try{Y.res=await arApi(action,body||{},true);if(O.gen){O.gen.res=null;O.gen.applied=false}}catch(e){Y.err=e.message}
+const P=opPop({layoutLoad:'Show bed layout',layoutGenerate:'Generate layout',layoutModify:'Change bed',layoutConfirm:'Confirm layout'}[action]);
+try{Y.res=await arApi(action,body||{},true);const L=Y.res.rows||[],K=(Y.res.skipped||[]).length;P.done(L.length+' layout rows, '+L.filter(x=>x.status==='CONFIRMED').length+' confirmed'+(K?', '+K+' skipped (listed under the buttons).':'.'));if(O.gen){O.gen.res=null;O.gen.applied=false}}catch(e){Y.err=e.message;P.fail(e.message)}
 finally{Y.busy=false;opGenView()}}
 async function opGen(dry){const O=S.op;if(!O)return;const G=O.gen||(O.gen={busy:'',res:null,err:'',stale:false,applied:false,wrote:0,secs:0});if(G.busy)return;
 if(Object.keys(O.edits).length){G.err='Save the planner changes first: generation reads the saved Green House Operation sheet.';opGenView();return}
@@ -1416,9 +1425,10 @@ if(!dry){const r=G.res;if(!r||r.blocked||G.stale||!r.summary||!r.summary.cohorts
 G.busy=dry?'Previewing the plan. This can take up to a minute.':'Generating '+want+' cohort'+(want>1?'s':'')+' in three tabs. This can take up to a minute.';G.err='';G.secs=0;
 clearInterval(G.tick);G.tick=setInterval(()=>{G.secs++;opGenView()},1000);
 opGenView();const host=el('opgen');if(host)host.scrollIntoView({block:'nearest',behavior:'smooth'});
-try{const r=await arApi(dry?'ghoGenPreview':'ghoGenApply',{},true);G.res=r;G.stale=false;G.applied=!dry;
+const P=opPop(dry?'Preview cohorts':'Generate cohorts');
+try{const r=await arApi(dry?'ghoGenPreview':'ghoGenApply',{},true);P.done(dry?((r.summary&&r.summary.cohorts)||0)+' cohorts to create. Nothing has been written.':want+' cohorts written.');G.res=r;G.stale=false;G.applied=!dry;
 if(!dry){G.wrote=want;toast('Generated '+want+' cohort'+(want>1?'s':''));try{await load();all()}catch(x){}}}
-catch(err){G.err=err.message;G.applied=false;if(dry)G.res=null;else G.stale=true}
+catch(err){P.fail(err.message);G.err=err.message;G.applied=false;if(dry)G.res=null;else G.stale=true}
 finally{clearInterval(G.tick);G.busy='';opGenView()}}
 /* ---- Sync from operation plan: Preview Sync (dryRun) -> Apply Sync. Backend: syncFromOperationPlan { dryRun }. Apply stays disabled until a preview has returned with no hard blocker and nothing in the planner has changed since. ---- */
 const OP_HARD=['OCC_NEW_CONFLICT','OCC_ERROR','FORMULA_MISSING'];   /* warning codes that block Apply; invalid workbook data makes the backend stop with an error, which also leaves Apply disabled */
@@ -1449,13 +1459,14 @@ if(Object.keys(O.edits).length){Y.err='Save the planner changes first: the sync 
 if(!dry){const r=Y.res;if(!r||r.written||Y.stale||opBlockers(r).length)return;
 if(!confirm('Apply the sync to the workbook now?\n\nPlanner rows updated: '+(r.updatedPlanner||0)+'\nAssignments updated: '+(r.updatedAssignments||0)+'\nCohorts updated: '+(r.updatedCohorts||0)+'\n\nIt is all-or-nothing: if any step fails, everything is put back.'))return}
 Y.busy=dry?'Previewing... this can take a minute.':'Applying... this can take a minute.';Y.err='';opSyncView();
-try{const r=await arApi('syncFromOperationPlan',{dryRun:dry},true);Y.res=r;Y.stale=false;if(!dry){toast('Sync applied');try{await load();all()}catch(x){}}}
+const P=opPop(dry?'Preview Sync':'Apply Sync');
+try{const r=await arApi('syncFromOperationPlan',{dryRun:dry},true);P.done((dry?'Preview only, nothing written. ':'Sync applied. ')+'Planner rows: '+(r.updatedPlanner||0)+', assignments: '+(r.updatedAssignments||0)+', cohorts: '+(r.updatedCohorts||0)+'.');Y.res=r;Y.stale=false;if(!dry){toast('Sync applied');try{await load();all()}catch(x){P.fail(x.message);}}}
 catch(err){Y.err=err.message;if(dry)Y.res=null;else Y.stale=true}
 Y.busy='';opSyncView()}
 function opClose(){const O=S.op;if(O&&Object.keys(O.edits).length&&!confirm('Close without saving your changes?'))return;S.op=null;opView()}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t||!/^(op(l|close|save|reload|toggle|sprev|sapply)|opgprev|opgapply)$/.test(t.dataset.a))return;const a=t.dataset.a;
-try{if(a=='opl'){if(IS_DEMO){toast('Operation planner needs the connected workbook (demo mode has no data)');return}if(!canGen()){toast('The operation planner is for the Manager role');return}S.op={crops:[],edits:{},open:new Set(),q:'',maxWaves:12,canEdit:false,busy:false,loading:true,err:''};await opLoad();return}
-if(!S.op)return;if(a=='opclose')opClose();else if(a=='opsprev')await opSync(true);else if(a=='opsapply')await opSync(false);else if(a=='opgprev')await opGen(true);else if(a=='opgapply')await opGen(false);else if(a=='opsave')await opSave();else if(a=='opreload'){if(Object.keys(S.op.edits).length&&!confirm('Discard your unsaved changes and reload from the workbook?'))return;await opLoad()}
+try{if(a=='opl'){if(IS_DEMO){toast('Operation planner needs the connected workbook (demo mode has no data)');return}if(!canGen()){toast('The operation planner is for the Manager role');return}S.op={crops:[],edits:{},open:new Set(),q:'',maxWaves:12,canEdit:false,busy:false,loading:true,err:''};await opReload();return}
+if(!S.op)return;if(a=='opclose')opClose();else if(a=='opsprev')await opSync(true);else if(a=='opsapply')await opSync(false);else if(a=='opgprev')await opGen(true);else if(a=='opgapply')await opGen(false);else if(a=='opsave')await opSave();else if(a=='opreload'){if(Object.keys(S.op.edits).length&&!confirm('Discard your unsaved changes and reload from the workbook?'))return;await opReload()}
 else if(a=='optoggle'){const id=t.dataset.id,O=S.op,tb=document.querySelector(`[data-oprow="${CSS.escape(id)}"]`);O.open.has(id)?O.open.delete(id):O.open.add(id);tb.querySelector('.opdet').hidden=!O.open.has(id);t.textContent=O.open.has(id)?'Hide':'Waves';t.setAttribute('aria-expanded',O.open.has(id))}}
 catch(err){toast(err.message)}});
 document.addEventListener('input',e=>{const t=e.target,O=S.op;if(!O)return;if(t.id=='opq'){O.q=t.value;const q=O.q.toLowerCase();document.querySelectorAll('[data-oprow]').forEach(x=>{x.style.display=!q||x.firstElementChild.textContent.toLowerCase().includes(q)?'':'none'});return}

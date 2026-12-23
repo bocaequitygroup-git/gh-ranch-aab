@@ -769,13 +769,21 @@ const seg=`<div class="aw-seg"><button data-a="awv" data-i="activity" class="${v
    finished-but-unverified portion whenever it was dispatched a calendar day earlier than a co-worker's still-open
    task on the same activity (e.g. Jon finished Dec 17 while Lisa's still-open task was dispatched Dec 18) — the work
    is still outstanding and still needs a manager's verification either way, so it should never be hidden here. */
-const nrm=s=>String(s==null?'':s).toLowerCase().replace(/^\s*act[^:]*:\s*/,'').replace(/\s+/g,' ').trim();const RVb=(window.REVIEW||[]).filter(r=>r.bed==b);const finished=(a,L)=>{const gs=((GATES[b]||{}).steps)||[],gr=gs.find(x=>nrm(x.act)==nrm(a));return gr&&Array.isArray(gr.portions)?gr.portions.filter(p=>p.logId).map(p=>({id:p.logId,worker:p.worker,end:p.end,verBy:p.verified?(p.by||'verified'):'',ck:!!p.checked})):[]};
+const nrm=s=>String(s==null?'':s).toLowerCase().replace(/^\s*act[^:]*:\s*/,'').replace(/\s+/g,' ').trim();const RVb=(window.REVIEW||[]).filter(r=>r.bed==b);const finished=(a,L)=>{const gs=((GATES[b]||{}).steps)||[],gr=gs.find(x=>nrm(x.act)==nrm(a)),rv=RVb.filter(r=>nrm(r.act)==nrm(a));
+  const out=gr&&Array.isArray(gr.portions)?gr.portions.filter(p=>p.logId).map(p=>({id:p.logId,worker:p.worker,end:p.end,verBy:p.verified?(p.by||'verified'):'',ck:!!p.checked})):[];
+  /* gate steps cover only required prep / turnover work: take every other finished portion (maintenance, IPM, harvest, optional steps) from the review rows */
+  const have=new Set(out.map(x=>String(x.id))),since=Math.min(...L.map(t=>new Date(t.date+'T00:00:00').getTime()).filter(x=>!isNaN(x)));
+  rv.filter(r=>!have.has(String(r.id))&&(r.verBy?isFinite(since)&&r.end>=since-6e4:!!r.portionStatus)).forEach(r=>out.push({id:r.id,worker:r.worker,end:r.end,verBy:r.verBy||'',ck:r.portionStatus==='CHECKED'}));
+  return out.sort((x,y)=>(x.end||0)-(y.end||0))};
+const isMulti=id=>{const z=(window.REVIEW||[]).find(x=>String(x.id)==String(id));return!!(z&&z.multi)};
+/* a shared activity whose workers have all finished stays listed until it is verified */
+const waiting=[...new Set(RVb.filter(r=>r.multi&&!r.verBy&&r.portionStatus&&!T.some(t=>nrm(t.act)==nrm(r.act))).map(r=>r.act))];
 let body;
-if(!T.length)body='<p class="mu">No task is assigned or running on this bed.</p>';
-else if(view=='activity'){const g={};T.forEach(t=>(g[t.act]=g[t.act]||[]).push(t));
+if(!T.length&&!waiting.length)body='<p class="mu">No task is assigned or running on this bed.</p>';
+else if(view=='activity'||!T.length){const g={};T.forEach(t=>(g[t.act]=g[t.act]||[]).push(t));waiting.forEach(a=>g[a]=g[a]||[]);
   body=Object.keys(g).map(a=>{const L=g[a],live=L.some(isLive),fn=finished(a,L),n=fn.length,ck=fn.filter(r=>r.verBy||r.ck).length;
-    return `<div class="dc-act"><div class="h"><span>${esc(actLabelId(a))}</span><span class="aw-chip ${live||n?'ok':'warn'}">${live||n?'In progress':'Not started'}${(n+L.length)?' &middot; '+ck+' of '+(n+L.length)+' checked':''}</span></div>`
-    +fn.map(r=>`<div class="dc-w"><span>&#10003; ${esc(r.worker)} <span class="mu">&middot; finished ${esc(fmT(r.end))}</span></span><span>${r.verBy?'<span class="aw-chip ok">Verified</span>':r.ck?'<span class="aw-chip ok">Completed and checked</span>':'<span class="aw-chip warn">Completed, awaiting check</span> <button class="dc-mini" data-a="pone" data-i="${esc(r.id)}">Check portion</button>'}</span></div>`).join('')
+    return `<div class="dc-act"><div class="h"><span>${esc(actLabelId(a))}</span><span class="aw-chip ${live||n?'ok':'warn'}">${!L.length?(ck<n?'Waiting for checks':'Checked'):live||n?'In progress':'Not started'}${(n+L.length)?' &middot; '+n+' of '+(n+L.length)+' finished':''}</span></div>`
+    +fn.map(r=>`<div class="dc-w"><span>&#10003; ${esc(r.worker)} <span class="mu">&middot; finished ${esc(fmT(r.end))}</span></span><span>${r.verBy?'<span class="aw-chip ok">Verified</span>':r.ck?'<span class="aw-chip ok">Completed and checked</span>':`<span class="aw-chip warn">Completed, awaiting check</span> <button class="dc-mini" data-a="pone" data-i="${esc(r.id)}">${isMulti(r.id)?'Check portion':'Verify'}</button>`}</span></div>`).join('')
     +L.map(t=>`<div class="dc-w"><span>&#10003; ${esc(nmW(t.w))} <span class="mu">&middot; ${esc(t.date||'')}${t.start?' &middot; started '+fmT(t.start):''}</span></span><span>${rosterChip(t)}<button class="dc-mini" data-a="rt" data-i="${t.i}">Reassign</button><button class="dc-mini" data-a="dn" data-i="${t.i}">Close session</button></span></div>`).join('')+'</div>'}).join('')}
 else{const ids=[...new Set(T.map(t=>String(t.w)))];
   body=ids.map(id=>{const all=S.tasks.filter(t=>String(t.w)==id&&t.st!='DONE');

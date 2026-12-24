@@ -222,7 +222,21 @@ const ACTS=[];   // {id,name,group,phase,req} from ACTIVITIES_REFERENCE (live); 
 if(IS_DEMO)Object.entries({'Soil & Bed Prep':['Pull plastic & drip','Bed prep & fertigation check','Install trellis'],'Crop Maintenance':['Prune & train','Scout pests','Irrigation check','Thin & weed'],'Harvest Operations':['Harvest','Grade & pack','Haul to cooler'],'Post-Harvest & Sanitation':['Clear debris','Power-wash bench or flush gutter','Verify bed ready']}).forEach(([g,l])=>l.forEach(n=>{const ph=g=='Harvest Operations'?'Harvest':g=='Post-Harvest & Sanitation'?'Post-Harvest':'Maintenance';ACTS.push({id:'Act-'+ph+'-'+(ACTS.filter(x=>x.phase==ph).length+1),name:n,group:g,phase:ph,req:g=='Post-Harvest & Sanitation'?'Yes':'No'})}));
 const WORKERS=['lisa','john','amara','kofi'].map(x=>({id:x,name:x[0].toUpperCase()+x.slice(1)})),HIST=[],RECENT=[],DONE={},OVR={},GATES={},OVLOG=[];   // DONE: bed -> completed activity names; OVR: bed -> {activity: {by,reason}} for manager overrides
 const S={board:'infra',view:'stage',filt:'ALL',sel:null,tab:'Overview',net:IS_DEMO?'demo':'wait',tasks:[],cat:'ALL',user:IS_DEMO,tok:null,upd:'',err:'',crew:new Set(),picked:[],extra:new Set(),when:0,needLogin:false,queue:false,ovSet:new Set(),ovWhy:'',ovTab:'bed'};
-async function api(action,payload){if(IS_DEMO)return{ok:true};const c=new AbortController(),t=setTimeout(()=>c.abort(),TIMEOUT);let j;
+/* Assign, verify and portion check show a progress popup (opPop) that stays until OK. Calls sent one after another share one popup. */
+const JOB_KIND={dispatch:['Assigning activity','assigned'],verifyWork:['Verifying work','verified'],checkPortion:['Checking portion','checked']};
+let JOB=null;
+async function api(action,payload){const k=JOB_KIND[action];if(!k)return apiSend(action,payload);
+  if(!JOB)JOB={title:k[0],word:k[1],P:opPop(k[0]+'\u2026'),ok:0,open:0,bad:[],auto:false};
+  const J=JOB;clearTimeout(J.timer);J.open++;
+  try{const r=await apiSend(action,payload),sk=r.skipped||[];
+    J.ok+=action=='dispatch'?1:Math.max(0,((payload&&payload.ids)||[1]).length-sk.length);
+    J.bad.push(...sk.map(x=>x.reason));if(action=='checkPortion'&&r.verified)J.auto=true;return r}
+  catch(e){J.bad.push(String(e.message||e).split(' | ')[0]);throw e}
+  finally{J.open--;const h=el('oppop').querySelector('h4');if(action=='dispatch')h.textContent=J.title+'\u2026 '+(J.ok+J.bad.length)+' processed';
+    if(!J.open)J.timer=setTimeout(()=>{JOB=null;el('oppop').querySelector('h4').textContent=J.title;
+      const why=J.bad.length?'\n'+J.bad.length+' not '+J.word+': '+[...new Set(J.bad)].join(' '):'';
+      if(!J.ok)J.P.fail(why.trim());else J.P.done(J.ok+' '+J.word+'.'+(J.auto?' Activity verified.':'')+why)},400)}}
+async function apiSend(action,payload){if(IS_DEMO)return{ok:true};const c=new AbortController(),t=setTimeout(()=>c.abort(),TIMEOUT);let j;
 try{const r=await fetch(WEB_APP_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:S.tok,...payload}),signal:c.signal});j=await r.json()}
 catch(e){S.net='offline';S.err='cannot reach web app';throw new Error('Could not reach the workbook')}finally{clearTimeout(t)}
 S.net='online';S.err='';if(!j.ok){if(j.error=='Session expired'){S.tok=null;S.user=null;S.needLogin=true;try{sessionStorage.removeItem('gh')}catch(x){}}throw new Error(j.error||'Workbook rejected the change')}return j}

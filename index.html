@@ -1692,7 +1692,8 @@ finally{btn.disabled=false;btn.textContent='Shortfall crop'}};
 <style>
 /* ---- Manager Review Board (ported from the open-field board: icon tabs, grouped two-line rows, filters, right-hand review panel) ---- */
 #mrov{--warn:#C77700;--ok:#2e7d32;--info:#5B8FC9;--danger:#b3261e;--rbline:var(--ln)}
-#mrov .card{width:min(1220px,98vw);max-height:92vh;overflow:auto;display:block;padding:16px 18px;margin:0}
+#mrov .card{width:min(1220px,96vw);height:min(84vh,820px);max-height:92vh;min-width:min(680px,94vw);min-height:420px;overflow:auto;resize:both;display:block;padding:16px 18px;margin:0}
+.rb-wdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
 .rb-ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-3px}
 .rbx-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .rbx-title{font-size:19px;font-weight:800;line-height:1.15}.rbx-sub{font-size:12.5px;color:var(--mu);margin-top:3px}
@@ -1776,7 +1777,7 @@ const RB_ICO={clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',use
   doc:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h8"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'};
 const ico=n=>`<svg class="rb-ico" viewBox="0 0 24 24" aria-hidden="true">${RB_ICO[n]||''}</svg>`;
-const PAGE=25,ACTIVE_DAYS=7,LONG_MIN=240,DAY=864e5,PAL=['#2f7d4f','#2b6cb0','#b7791f','#9b2c8a','#c05621','#0f766e','#a23b3b','#5b4bb7'];
+const PAGE=25,ACTIVE_DAYS=7,LONG_MIN=240,DAY=864e5,PAL=['#2f7d4f','#2b6cb0','#b7791f','#9b2c8a','#c05621','#0f766e','#a23b3b','#5b4bb7','#d53f8c','#319795','#dd6b20','#3182ce','#6b8e23','#8b4513'];
 const MR={tab:'multi',sel:new Set(),pc:{},open:{},focus:'',q:'',fBay:'',fGrp:'',fWorker:'',dFrom:'',dTo:'',sortK:'',sortDir:1,page:{},busy:false,msg:''};
 const mrov=document.getElementById('mrov'),mrbox=document.getElementById('mrbox');
 const TABS=[['required','Required activities','list'],['multi','Multi-worker approvals','users'],['single','Single-worker & maintenance','wrench'],['history','Activity history','clock']];
@@ -1856,12 +1857,12 @@ function bodyCell(r){
   if(r.group){const prog=`${r.ports.filter(p=>p.verified||p.checked).length} of ${r.total} checked${r.need?` <span class="rb-need">\u00b7</span> <b class="rb-need">${r.need} need${r.need===1?'s':''} your verification</b>`:''}${r.nOpen?` <span class="rb-need">\u00b7</span> ${r.nOpen} still working`:''}${r.allDone?'':' <br><span class="rb-sub">Verify unlocks when every worker is done and checked.</span>'}`;
     return `<div class="rb-who">${esc(r.workers.join(', '))}</div><div class="rb-prog">${ico('checkc')}<span>${prog}</span><button class="rb-link" data-mr="open" data-k="${esc(r.key)}">${MR.open[r.key]?'Hide portions \u25B4':(r.state==='verified'?'Show portions':'Check portions')+' \u25BE'}</button></div>`}
   const x=r.item||{},bits=[];if(x.qty)bits.push(x.qty);if(x.notes)bits.push(x.notes);
-  const fin=r.state==='toverify'&&x.end?`<div class="rb-who">Finished ${esc(when(x.end))}</div>`:r.state==='open'?`<div class="rb-who">${r.workers.length?esc(r.workers[0]):'No worker yet'}</div>`:'';
+  const fin=r.state==='toverify'&&x.end?`<div class="rb-who">Finished ${esc(when(x.end))}</div>`:r.state==='open'?`<div class="rb-who">${r.workers.length?esc(r.workers[0]):'No worker yet'}</div>`:r.state==='verified'&&x.end?`<div class="rb-who">Done ${esc(when(x.end))}</div>`:'';
   return fin+(bits.length?`<div class="rb-sub" title="${esc(bits.join(' \u00b7 '))}">${esc(bits.join(' \u00b7 '))}</div>`:'')}
-function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';return esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')}
+function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';return `<span class="rb-wdot" style="background:${color(w[0])}"></span>`+esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')}
 function actCell(r){
-  if(r.tab==='required'){return r.state==='verified'?`Verified${r.by?' by '+esc(r.by):''}`:r.can?`<button class="rb-review" data-mr="reqver" data-k="${esc(r.key)}">${ico('check')}<span>Verify</span></button>`:''}
-  if(r.group&&r.state==='verified')return'<span class="rb-sub">All portions checked and verified.</span>';
+  if(r.tab==='required'){return r.state==='verified'?`Verified${r.by?' by '+esc(r.by):''}${r.whenMs?'<div class="rb-sub">'+esc(when(r.whenMs))+'</div>':''}`:r.can?`<button class="rb-review" data-mr="reqver" data-k="${esc(r.key)}">${ico('check')}<span>Verify</span></button>`:''}
+  if(r.group&&r.state==='verified')return'<span class="rb-sub">All portions checked and verified'+(r.whenMs?' \u00b7 '+esc(when(r.whenMs)):'')+'</span>';
   if(r.group&&!r.pending)return'<span class="rb-sub">Waiting for the other workers to finish.</span>';
   if(r.pending)return`<button class="rb-review ${MR.focus===r.key?'on':''}" data-mr="focus" data-k="${esc(r.key)}" aria-pressed="${MR.focus===r.key}">${ico('check')}<span>Review</span></button>`;
   const x=r.item||{};
@@ -1870,7 +1871,7 @@ function actCell(r){
 function locCell(r,prev){const rep=!!(prev&&r.bed&&prev.bed===r.bed&&prev.cohort===r.cohort);
   return`<td class="w" style="${rep?'opacity:.5':''}" ${rep?'title="Same bed &amp; cohort as the row above"':''}>${esc(r.bed)||'\u2014'}${r.cohort?` <span class="rb-sep">\u00b7</span> ${esc(r.cohort)}`:''}</td>`}
 function trRow(r,prev){
-  const c=color(r.grp||r.act),cls=`${r.pending?'pending':'done'} ${r.state}${MR.focus===r.key?' focus':''}`;
+  const c=color(r.act),cls=`${r.pending?'pending':'done'} ${r.state}${MR.focus===r.key?' focus':''}`;
   const pick=(r.tab==='required'&&r.can)||(r.tab==='single'&&r.pending);
   const sid=r.key;
   const sel=pick?`<input type="checkbox" data-mr="sel" data-k="${esc(sid)}" ${MR.sel.has(sid)?'checked':''} aria-label="Select for verification">`:'';

@@ -241,9 +241,12 @@ try{const r=await fetch(WEB_APP_URL,{method:'POST',headers:{'Content-Type':'text
 catch(e){S.net='offline';S.err='cannot reach web app';throw new Error('Could not reach the workbook')}finally{clearTimeout(t)}
 S.net='online';S.err='';if(!j.ok){if(j.error=='Session expired'){S.tok=null;S.user=null;S.needLogin=true;try{sessionStorage.removeItem('gh')}catch(x){}}throw new Error(j.error||'Workbook rejected the change')}return j}
 const WR=new Set(['pone','pchk','vapply','vapplyall','nrassign','gengo','vready','override','ovrow','ovapply','plant','ready','done','turn','term','move','verifybed','dispatch','dn','rt','appr','apprall','rej','nxassign','addw']);
+const BED_READY={};   /* cohorts whose bed this manager verified ready this session: kept across reloads */
+/* Propagation & nursery activities (Act-Propagation-*, group 'Propagation & Nursery') are run outside GH/Field bed boards. */
+const isPropagationAct=a=>/^act-propagation/i.test(String(a.name||''))||/propagation\s*&\s*nursery/i.test(String(a.group||''))||/^propagation$/i.test(String(a.phase||''));
 async function load(){let r;try{r=await api('load')}catch(e){if(S.net!='offline')throw e;S.net='wait';try{drawTop()}catch(x){}r=await api('load')}   /* one automatic retry: the first call after idle is an Apps Script cold start */
 BAYS.length=BEDS.length=STATIONS.length=C.length=P.length=0;S.tasks.length=0;
-ACTS.length=0;ACTS.push(...(r.activities||[]));if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);STATIONS.push(...(r.stations||[]));C.push(...r.cohorts);P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i})));
+ACTS.length=0;ACTS.push(...(r.activities||[]).filter(a=>!isPropagationAct(a)));   /* propagation/nursery runs outside the bed boards */if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);STATIONS.push(...(r.stations||[]));C.push(...r.cohorts);C.forEach(c=>{if(BED_READY[c.id])c.ver=true});P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i})));
 if(r.workers&&r.workers.length){WORKERS.length=0;WORKERS.push(...r.workers)}
 HIST.length=0;HIST.push(...(r.history||[]));Object.keys(DONE).forEach(k=>delete DONE[k]);Object.assign(DONE,r.done||{});RECENT.length=0;RECENT.push(...(r.review||[]).filter(x=>x.end).sort((x,y)=>y.end-x.end).map(x=>({bed:x.bed,act:x.act,w:x.worker,at:x.end})));OVLOG.length=0;OVLOG.push(...(r.ovLog||[]));Object.keys(OVR).forEach(k=>delete OVR[k]);Object.assign(OVR,r.ovr||{});Object.keys(GATES).forEach(k=>delete GATES[k]);(r.gates||[]).forEach(g=>{GATES[g.bed]=g});window.REVIEW=Array.isArray(r.review)?r.review:[];window.REVIEW_OK=Array.isArray(r.review);S.upd=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 /* ---- Background auto-refresh: the board is a pull snapshot (FIELD_LIVE_SESSION etc. are only re-read on login, a write action, or Refresh), so a worker finishing a task on their own phone never pushes to an open manager tab on its own. This polls quietly and re-renders, without disturbing anything the manager is actively doing. ---- */
@@ -983,7 +986,7 @@ case'gennone':{const g=S.gen;g.init.crops.forEach(c=>g.crops.delete(c.id));genDi
 case'genprev':{const g=S.gen;if(g.busy)break;const p=genRead();if(!p)break;g.busy=true;genBusy('Calculating preview...');try{g.res=await api('planPreview',p);g.payload=p;g.fresh=false}finally{g.busy=false;g.render=true}break}
 case'gengo':{const g=S.gen;if(g.busy||!g.res||g.res.blocked||!g.payload)break;const s=g.res.summary,ca=!!(g.res.capacity&&g.res.capacity.needAck);if(!confirm((ca?'CAPACITY: the '+g.res.capacity.worstTab+' tab would be '+g.res.capacity.projectedPct+'% used after this run. Older seasons should be archived soon.\n\n':'')+'Write '+s.cohorts+' new cohorts for '+s.year+' to the Seasonal Planner, Cohort Production and the Assignment queue?\n'+(s.skipped?s.skipped+' that already exist will be skipped.\n':'')+'All three are saved together or not at all.'))break;
 g.busy=true;genBusy('Generating...');try{g.done=await api('planGenerate',Object.assign({},g.payload,{ackCapacity:ca}))}finally{g.busy=false;g.render=true}break}
-case'vready':{if(flow(b).left){toast('Complete or override the required steps first');return}await api('verifyBedReady',{cohort:c.id});c.ver=true;toast('Bed verified ready to plant');break}
+case'vready':{if(flow(b).left){toast('Complete or override the required steps first');return}await api('verifyBedReady',{cohort:c.id});c.ver=true;BED_READY[c.id]=true;toast('Bed verified ready to plant');break}
 case'plant':{if(flow(b).left){toast('Complete or override the required steps first');return}const pd=el('pd').value;if(!pd){toast('Enter the date');return}if(pd>d(0)){toast('Date cannot be in the future');return}await api('recordPlanting',{cohort:c.id,date:pd});c.stage='GROWING';c.dob=pd;toast(dl(c)+' recorded');break}
 case'ready':{let reason='';if(d(0)<c.hs){reason=prompt('Earliest harvest is '+c.hs+'. Written reason to verify maturity early (required):');if(!reason)break}await api('verifyReady',{cohort:c.id,reason});c.stage='HARVEST_READY';toast('Harvest maturity verified');break}
 
@@ -1729,7 +1732,6 @@ finally{btn.disabled=false;btn.textContent='Shortfall crop'}};
 .rb-bed{display:inline-block;padding:1px 9px;border-radius:99px;font-size:11px;font-weight:700;background:var(--av);color:var(--mu)}
 .rb-chip{display:inline-block;padding:1px 9px;border-radius:99px;font-size:11px;font-weight:700;background:var(--av);color:var(--mu);white-space:nowrap}
 .rb-chip.warn{background:rgba(199,119,0,.16);color:var(--warn)}.rb-chip.danger{background:rgba(179,38,30,.14);color:var(--danger)}
-.rb-chip.ok{background:rgba(46,125,50,.16);color:var(--ok)}
 .rb-st{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border-radius:12px;font-size:12px;font-weight:700;line-height:1.15;white-space:nowrap}
 .rb-st.warn{background:rgba(199,119,0,.16);color:var(--warn)}.rb-st.info{background:rgba(91,143,201,.2);color:var(--info)}.rb-st.ok{background:rgba(46,125,50,.16);color:var(--ok)}.rb-st .rb-ico{width:18px;height:18px}
 .rb-who{font-size:13px;font-weight:600}.rb-prog{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--mu)}.rb-prog>span{white-space:nowrap}
@@ -1780,8 +1782,7 @@ const mrov=document.getElementById('mrov'),mrbox=document.getElementById('mrbox'
 const TABS=[['required','Required activities','list'],['multi','Multi-worker approvals','users'],['single','Single-worker & maintenance','wrench'],['history','Activity history','clock']];
 const MR_LABEL={OPEN:['Not done','info'],ASSIGNED:['Assigned','info'],IN_PROGRESS:['In progress','info'],DONE:['Done, awaiting verification','warn'],VERIFIED:['Verified','ok']};
 const num=v=>{const t=+v;return isFinite(t)?t:0};
-const tms=v=>{if(v instanceof Date)return v.getTime();if(typeof v==='number')return isFinite(v)?(v<1e11?v*1000:v):0;const x=String(v==null?'':v).trim();if(!x)return 0;if(/^\d+(\.\d+)?$/.test(x))return tms(+x);const t=Date.parse(x);return isNaN(t)?0:t};
-const when=v=>{const t=tms(v);return t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''};
+const when=v=>v?new Date(v).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
 const iso=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const bayOf=r=>r.bay||String(r.bed||'').replace(/-[A-Za-z]\d+$/,'');
 const bayLabel=id=>{const b=(typeof BAYS!=='undefined'?BAYS:[]).find(x=>x[0]===id);if(!b)return id;const m=String(b[1]).match(/\d+/);return m?'Bay '+m[0]:String(b[1]).split(' ').slice(0,2).join(' ')};
@@ -1789,9 +1790,7 @@ const color=n=>{let h=0;const k=String(n||'');for(let i=0;i<k.length;i++)h=(h*31
 const actHtml=a=>{const m=/^(ACT_\d+)\s*[:\u00b7-]?\s*(.*)$/i.exec(String(a||''));return m?`${esc(m[1])} <span class="rb-sep">\u00b7</span> ${esc(m[2])}`:esc(a)};
 const cropOf=c=>String(c||'').split('-')[0];
 const isLong=r=>num(r.min)>=LONG_MIN||/forgot|forgo(t|tten)?\s*(to\s*)?pause|never paused|didn.?t pause/i.test(String(r.notes||''));
-const fmtMin=m=>{const n=Math.round(num(m));if(n<60)return n+' min';const h=Math.floor(n/60),mm=n%60;return h+' h'+(mm?' '+mm+' min':'')};
-const budOf=r=>{const b=r?(r.budget!==undefined&&r.budget!==''?r.budget:(r.item?r.item.budget:undefined)):undefined;return b===undefined||b===null||b===''||!isFinite(+b)||+b<=0?null:+b};
-const durBadge=r=>{if(!r||!r.min)return'';const b=budOf(r),m=num(r.min),long=isLong(r);return `<span class="rb-chip ${long?'danger':''}" title="Time taken on this activity">Time taken: ${esc(fmtMin(r.min))}</span>`+(long?` <span class="rb-chip warn" title="Unusually long: confirm the worker did not forget to pause the timer.">\u26A0 Long duration</span>`:'')+(b!==null?` <span class="rb-chip ${m>b?'danger':'ok'}" title="Budget ${b} min per bed">${m>b?'Over budget by '+esc(fmtMin(m-b)):'On budget'}</span>`:'')};
+const durBadge=r=>!r||!r.min?'':`<span class="rb-chip ${isLong(r)?'danger':''}" title="Logged duration">${esc(r.min)} min</span>`+(isLong(r)?` <span class="rb-chip warn" title="Unusually long: confirm the worker did not forget to pause the timer.">\u26A0 Long duration</span>`:'');
 
 /* ---- data: everything is built from window.REVIEW (server 'load' -> review) and GATES ---- */
 function reqRows(){const out=[];Object.keys(GATES).sort().forEach(bed=>{const g=GATES[bed];(g&&g.steps||[]).forEach(s=>{const st=String(s.status||'OPEN').toUpperCase(),
@@ -1806,7 +1805,7 @@ function allRows(){
      whether or not its portions are already verified, so a verified portion stays on the board while the others work. */
   const byAct={};Object.keys(g).forEach(k=>{const f=g[k][0],ek=f.bed+'|'+f.act;(byAct[ek]=byAct[ek]||{bed:f.bed,act:f.act,ks:[]}).ks.push(k)});
   const opens={};Object.keys(byAct).forEach(ek=>{const n=byAct[ek],ot=tasksOf(n.bed).filter(t=>t.act==n.act);if(!ot.length)return;
-    const since=Math.min(...ot.map(t=>new Date(t.date+'T00:00:00').getTime()).filter(x=>!isNaN(x))),endOf=k=>Math.max(...g[k].map(r=>tms(r.end)));
+    const since=Math.min(...ot.map(t=>new Date(t.date+'T00:00:00').getTime()).filter(x=>!isNaN(x))),endOf=k=>Math.max(...g[k].map(r=>num(r.end)));
     const c=n.ks.filter(k=>!isFinite(since)?g[k].some(r=>!r.verBy):endOf(k)>=since-6e4).sort((x,y)=>endOf(y)-endOf(x))[0];if(c)opens[c]=ot});
   const out=[];
   Object.keys(g).forEach(k=>{const rows=g[k],op=opens[k]||[],ws=[...new Set(rows.map(r=>r.wid||r.worker).concat(op.map(t=>String(t.w))))],multi=ws.length>1||rows.some(r=>r.multi),pend=rows.filter(r=>!r.verBy),f=rows[0],isReq=!!f.req;
@@ -1815,15 +1814,15 @@ function allRows(){
       const ports=rows.slice().sort((x,y)=>num(x.end)-num(y.end)).map(r=>({id:r.id,name:r.worker,wid:r.wid||r.worker,min:r.min,end:r.end,qty:r.qty,notes:r.notes,verified:!!r.verBy,checked:r.portionStatus==='CHECKED',by:r.verBy||'',at:r.verAt||0,open:false}))
         .concat(op.map(t=>{const u=String(t.st).toUpperCase();return{id:'open|'+t.i,name:nmW(t.w),wid:t.w,open:true,verified:false,by:'',st:u==='PAUSED'?'Paused':(['ACTIVE','IN_PROGRESS'].includes(u)||t.pr)?'In progress':'Assigned'}}));
       const need=ports.filter(p=>!p.verified&&!p.open&&!p.checked).length,ready=!need&&pend.length>0&&pend.every(r=>r.verifiable),nOpen=ports.filter(p=>p.open).length;
-      const allDone=!pend.length&&!nOpen,vAt=Math.max(...rows.map(r=>tms(r.verAt)||tms(r.end)));
+      const allDone=!pend.length&&!nOpen,vAt=Math.max(...rows.map(r=>num(r.verAt)||num(r.end)));
       out.push(Object.assign({key:'g|'+k,tab:'multi',pending:need>0||ready,ready,state:need||ready?'toverify':allDone?'verified':'working',group:true,allDone,ports,need,nOpen,done:ports.filter(p=>p.verified).length,total:ports.length,
-        workers:ports.map(p=>p.name),whenMs:allDone?vAt:Math.max(...rows.map(r=>tms(r.end))),old:allDone&&vAt<cut,item:{min:Math.max(...rows.map(r=>num(r.min))),notes:'',qty:'',budget:rows.map(r=>r.budget).find(b=>b!==undefined&&b!==null&&b!=='')},multi:true,pendIds:pend.map(r=>r.id)},base));
+        workers:ports.map(p=>p.name),whenMs:allDone?vAt:Math.max(...rows.map(r=>num(r.end))),old:allDone&&vAt<cut,item:{min:Math.max(...rows.map(r=>num(r.min))),notes:'',qty:''},multi:true,pendIds:pend.map(r=>r.id)},base));
       /* a fully verified shared activity stays on this tab as one grouped line (for the last 7 days); its portions go to Activity history */
-      if(allDone)rows.forEach(r=>out.push(Object.assign({key:r.id,tab:'hist',pending:false,state:'verified',workers:[r.worker],whenMs:tms(r.verAt)||tms(r.end),old:false,item:r,multi:true,peers:ports.filter(p=>String(p.wid)!==String(r.wid||r.worker)).map(p=>p.name)},base)));
+      if(allDone)rows.forEach(r=>out.push(Object.assign({key:r.id,tab:'hist',pending:false,state:'verified',workers:[r.worker],whenMs:num(r.verAt)||num(r.end),old:false,item:r,multi:true},base)));
       return}
     rows.forEach(r=>{
-      if(r.verBy){const t=tms(r.verAt)||tms(r.end);out.push(Object.assign({key:r.id,tab:isReq?'req':multi?'multi':'single',pending:false,state:'verified',workers:[r.worker],whenMs:t,old:t<cut,item:r,multi},base))}
-      else if(!isReq)out.push(Object.assign({key:r.id,tab:'single',pending:true,state:'toverify',workers:[r.worker],whenMs:tms(r.end),old:false,item:r,multi:false},base));
+      if(r.verBy){const t=num(r.verAt)||num(r.end);out.push(Object.assign({key:r.id,tab:isReq?'req':multi?'multi':'single',pending:false,state:'verified',workers:[r.worker],whenMs:t,old:t<cut,item:r,multi},base))}
+      else if(!isReq)out.push(Object.assign({key:r.id,tab:'single',pending:true,state:'toverify',workers:[r.worker],whenMs:num(r.end),old:false,item:r,multi:false},base));
     })});
   return out}
 window.tabRows=tabRows;
@@ -1859,7 +1858,7 @@ function bodyCell(r){
   const x=r.item||{},bits=[];if(x.qty)bits.push(x.qty);if(x.notes)bits.push(x.notes);
   const fin=r.state==='toverify'&&x.end?`<div class="rb-who">Finished ${esc(when(x.end))}</div>`:r.state==='open'?`<div class="rb-who">${r.workers.length?esc(r.workers[0]):'No worker yet'}</div>`:'';
   return fin+(bits.length?`<div class="rb-sub" title="${esc(bits.join(' \u00b7 '))}">${esc(bits.join(' \u00b7 '))}</div>`:'')}
-function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';const others=r.group?w.slice(1):(r.peers||[]);return esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')+(r.multi&&others.length?`<div class="rb-sub">Shared with ${esc(others.join(', '))}</div>`:'')}
+function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';return esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')}
 function actCell(r){
   if(r.tab==='required'){return r.state==='verified'?`Verified${r.by?' by '+esc(r.by):''}`:r.can?`<button class="rb-review" data-mr="reqver" data-k="${esc(r.key)}">${ico('check')}<span>Verify</span></button>`:''}
   if(r.group&&r.state==='verified')return'<span class="rb-sub">All portions checked and verified.</span>';
@@ -1871,13 +1870,13 @@ function actCell(r){
 function locCell(r,prev){const rep=!!(prev&&r.bed&&prev.bed===r.bed&&prev.cohort===r.cohort);
   return`<td class="w" style="${rep?'opacity:.5':''}" ${rep?'title="Same bed &amp; cohort as the row above"':''}>${esc(r.bed)||'\u2014'}${r.cohort?` <span class="rb-sep">\u00b7</span> ${esc(r.cohort)}`:''}</td>`}
 function trRow(r,prev){
-  const c=MR.tab==='history'?'#5b4bb7':color(r.grp||r.act),cls=`${r.pending?'pending':'done'} ${r.state}${MR.focus===r.key?' focus':''}`;
+  const c=color(r.grp||r.act),cls=`${r.pending?'pending':'done'} ${r.state}${MR.focus===r.key?' focus':''}`;
   const pick=(r.tab==='required'&&r.can)||(r.tab==='single'&&r.pending);
   const sid=r.key;
   const sel=pick?`<input type="checkbox" data-mr="sel" data-k="${esc(sid)}" ${MR.sel.has(sid)?'checked':''} aria-label="Select for verification">`:'';
   let detail='';
   if(r.group&&MR.open[r.key])detail=`<tr class="det" style="--rbc:${c}"><td colspan="5">${r.ports.map(p=>`<div class="row sp" style="padding:3px 0"><span><b>${esc(p.name)}</b> <span class="mu">${p.open?esc(p.st):(p.min?esc(p.min)+' min \u00b7 ':'')+'finished '+esc(when(p.end))}</span></span><span class="row">${p.open?'<span class="rb-chip">'+(p.st==='Assigned'?'Not started':p.st==='Paused'?'In progress \u00b7 paused':'In progress')+'</span>':p.verified?`<span class="rb-chip">Verified${p.by?' by '+esc(p.by):''}</span>`:p.checked?'<span class="rb-chip ok">Completed and checked</span>':`<span class="rb-chip warn">Completed, awaiting check</span><button class="rb-mini" data-mr="pone" data-k="${esc(r.key)}" data-i="${esc(p.id)}">Check portion</button>`}</span></div>`).join('')}</td></tr>`;
-  return`<tr class="h ${cls}" style="--rbc:${c}"><td class="stc" rowspan="2">${statusChip(r)}</td><td colspan="4"><div class="rb-actrow">${sel}<span class="rb-dot"></span><b>${actHtml(actLabelId(r.act))}</b>${r.bed?`<span class="rb-bed">${esc(r.bed)}</span>`:''}${durBadge(r.group?{min:r.item.min,budget:r.item.budget}:r.item)}</div></td></tr>
+  return`<tr class="h ${cls}" style="--rbc:${c}"><td class="stc" rowspan="2">${statusChip(r)}</td><td colspan="4"><div class="rb-actrow">${sel}<span class="rb-dot"></span><b>${actHtml(actLabelId(r.act))}</b>${r.bed?`<span class="rb-bed">${esc(r.bed)}</span>`:''}${durBadge(r.group?{min:r.item.min}:r.item)}</div></td></tr>
   <tr class="b ${cls}" style="--rbc:${c}"><td class="w">${bodyCell(r)}</td>${locCell(r,prev)}<td class="w">${workerCell(r)}</td><td class="w">${actCell(r)}</td></tr>${detail}`}
 function th(k,l){return`<th data-mr="sort" data-k="${k}" title="Sort">${l}${MR.sortK===k?(MR.sortDir>0?' \u25B2':' \u25BC'):''}</th>`}
 
@@ -1938,7 +1937,7 @@ function draw(){
   const cnt={required:n('required'),multi:n('multi'),single:n('single'),history:T.history.length};
   const policy={required:'The required gate steps on each bed (the steps that unlock planting or release). Verify them here or on the bed.',
     multi:"Work done by two or more workers on the same bed and activity. Check each worker's portion as they finish. Workers still working keep their sessions. The activity verifies automatically once every portion is checked.",
-    single:'Work done by one worker. Verifying is logged with your name and the time.',history:'Every checked and verified item from the last 30 days, newest first.'}[MR.tab];
+    single:'Work done by one worker. Verifying is logged with your name and the time.',history:'Everything verified in the last 30 days, newest first.'}[MR.tab];
   const subtitle={required:'Verify the steps that unlock each bed',multi:'Check each worker\u2019s portion; the activity verifies once every portion is checked',single:'Verify single-worker work and maintenance',history:'Everything verified, newest first'}[MR.tab];
   const scope=(MR.tab==='history'||MR.tab==='required')?policy:(MR.dFrom||MR.dTo?'Showing the dates you picked.':'Showing what is waiting plus work checked in the last '+ACTIVE_DAYS+' days.')+(MR.fBay?' Bay: '+bayLabel(MR.fBay)+'.':'');
   const empty=v.all.length?'No items match the filters. <button class="rb-mini" data-mr="reset">Clear filters</button>'

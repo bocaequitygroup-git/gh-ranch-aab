@@ -662,7 +662,7 @@ if(s=='PRE_PLANTING'){
   return R('#C77700','Verify bed ready to plant','All '+(total||0)+' required steps are done. Verify the bed to unlock planting of '+esc(pName(c))+'.',{short:'Verify bed ready',btn:'vready',lbl:'Verify bed ready to plant'});}
  if(plantDone(b,c))return R('#889','','');   // planting already verified: no redundant Record planting prompt (date fixes belong in an override control)
  if(left>0)return R('#B3261E',left+' planting step'+(left>1?'s':'')+' open','Assign it to a worker (or override it with a reason). Once it is done, you can record the planting date.',{short:'Assign planting step',tab:'Activity',lbl:'Assign planting step'});
- return R('#C77700','Verify planting','The planting is done in the field. Verify the planting activity, and the planting date is set from it.',{short:'Verify planting',tab:'Verified',lbl:'Go to Verified'});}
+ return R('#C77700','Record planting date','The planting is done in the field. Record the planting date on this bed to start the crop growing.',{short:'Record planting',tab:'Activity',lbl:'Record planting date'});}
 if(s=='GROWING'){const due=c.hs&&d(0)>=c.hs,dn=c.dob?Math.max(0,Math.round((new Date(d(0))-new Date(c.dob))/864e5)):null;
  return R(due?'#C77700':'#5B8FC9',due?'Verify harvest maturity':'Growing'+(dn!=null?': day '+dn:''),due?'Earliest harvest date ('+c.hs+') has arrived. Check the crop, then verify it mature.':'Nothing due yet. Earliest harvest is '+(c.hs||dBlank)+'. You can verify maturity early with a written reason.',{short:due?'Verify harvest maturity':'Growing, harvest '+(c.hs||''),btn:'ready',lbl:'Verify harvest maturity',sec:!due});}
 if(s=='HARVEST_READY'){if(left>0)return R('#B3261E','Harvest: '+steps(left)+' open','Assign the harvest tasks, then mark the harvest complete.',{short:'Assign harvest tasks',tab:'Activity',lbl:'Assign open steps'});
@@ -1794,13 +1794,15 @@ const isLong=r=>num(r.min)>=LONG_MIN||/forgot|forgo(t|tten)?\s*(to\s*)?pause|nev
 const durBadge=r=>!r||!r.min?'':`<span class="rb-chip ${isLong(r)?'danger':''}" title="Logged duration">${esc(r.min)} min</span>`+(isLong(r)?` <span class="rb-chip warn" title="Unusually long: confirm the worker did not forget to pause the timer.">\u26A0 Long duration</span>`:'');
 
 /* ---- data: everything is built from window.REVIEW (server 'load' -> review) and GATES ---- */
-function reqRows(){const out=[];Object.keys(GATES).sort().forEach(bed=>{const g=GATES[bed];(g&&g.steps||[]).forEach(s=>{const st=String(s.status||'OPEN').toUpperCase(),
+/* Planting-phase activities are not review items: the bed card verifies the bed ready to plant and records the planting date. */
+function isPlantingAct(name){const n=String(name||'');const a=(typeof ACTS!=='undefined'?ACTS:[]).find(x=>x.name===n);return a?a.phase==='Planting':/^act-planting/i.test(n)}
+function reqRows(){const out=[];Object.keys(GATES).sort().forEach(bed=>{const g=GATES[bed];(g&&g.steps||[]).filter(s=>!isPlantingAct(s.act)).forEach(s=>{const st=String(s.status||'OPEN').toUpperCase(),
   pend=Array.isArray(s.portions)?s.portions.filter(p=>!p.verified&&p.logId).map(p=>String(p.logId)):(st==='DONE'&&s.logId?[String(s.logId)]:[]),can=pend.length>0&&pend.every(id=>{const z=(window.REVIEW||[]).find(v=>v.id===id);return !z||z.verifiable}),
   wk=Array.isArray(s.portions)&&s.portions.length?s.portions.map(p=>p.worker).filter(Boolean):(s.worker?[s.worker]:[]);
   out.push({key:'r|'+bed+'|'+s.act,tab:'required',pending:st!=='VERIFIED',state:can?'toverify':st==='VERIFIED'?'verified':'open',openSt:st,logId:pend[0]||'',pendIds:pend,can,bed,bay:bayOf({bed}),cohort:g.cohort||'',act:s.act,grp:'',
     workers:[...new Set(wk)],whenMs:0,old:false,by:s.by||'',item:null,multi:false})})});return out}
 function allRows(){
-  const rs=window.REVIEW||[],cut=Date.now()-ACTIVE_DAYS*DAY,g={},nmW=id=>{const w=(typeof WORKERS!=='undefined'?WORKERS:[]).find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
+  const rs=(window.REVIEW||[]).filter(r=>!isPlantingAct(r.act)),cut=Date.now()-ACTIVE_DAYS*DAY,g={},nmW=id=>{const w=(typeof WORKERS!=='undefined'?WORKERS:[]).find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
   rs.forEach(r=>{const k=r.bed+'|'+r.act+'|'+(r.day||new Date(r.end).toDateString());(g[k]=g[k]||[]).push(r)});
   /* Workers who still have the same activity open on the bed (assigned, working or paused) belong to the newest group finished since that work was dispatched,
      whether or not its portions are already verified, so a verified portion stays on the board while the others work. */

@@ -1729,6 +1729,7 @@ finally{btn.disabled=false;btn.textContent='Shortfall crop'}};
 .rb-bed{display:inline-block;padding:1px 9px;border-radius:99px;font-size:11px;font-weight:700;background:var(--av);color:var(--mu)}
 .rb-chip{display:inline-block;padding:1px 9px;border-radius:99px;font-size:11px;font-weight:700;background:var(--av);color:var(--mu);white-space:nowrap}
 .rb-chip.warn{background:rgba(199,119,0,.16);color:var(--warn)}.rb-chip.danger{background:rgba(179,38,30,.14);color:var(--danger)}
+.rb-chip.ok{background:rgba(46,125,50,.16);color:var(--ok)}
 .rb-st{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border-radius:12px;font-size:12px;font-weight:700;line-height:1.15;white-space:nowrap}
 .rb-st.warn{background:rgba(199,119,0,.16);color:var(--warn)}.rb-st.info{background:rgba(91,143,201,.2);color:var(--info)}.rb-st.ok{background:rgba(46,125,50,.16);color:var(--ok)}.rb-st .rb-ico{width:18px;height:18px}
 .rb-who{font-size:13px;font-weight:600}.rb-prog{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--mu)}.rb-prog>span{white-space:nowrap}
@@ -1787,7 +1788,9 @@ const color=n=>{let h=0;const k=String(n||'');for(let i=0;i<k.length;i++)h=(h*31
 const actHtml=a=>{const m=/^(ACT_\d+)\s*[:\u00b7-]?\s*(.*)$/i.exec(String(a||''));return m?`${esc(m[1])} <span class="rb-sep">\u00b7</span> ${esc(m[2])}`:esc(a)};
 const cropOf=c=>String(c||'').split('-')[0];
 const isLong=r=>num(r.min)>=LONG_MIN||/forgot|forgo(t|tten)?\s*(to\s*)?pause|never paused|didn.?t pause/i.test(String(r.notes||''));
-const durBadge=r=>!r||!r.min?'':`<span class="rb-chip ${isLong(r)?'danger':''}" title="Logged duration">${esc(r.min)} min</span>`+(isLong(r)?` <span class="rb-chip warn" title="Unusually long: confirm the worker did not forget to pause the timer.">\u26A0 Long duration</span>`:'');
+const fmtMin=m=>{const n=Math.round(num(m));if(n<60)return n+' min';const h=Math.floor(n/60),mm=n%60;return h+' h'+(mm?' '+mm+' min':'')};
+const budOf=r=>{const b=r?(r.budget!==undefined&&r.budget!==''?r.budget:(r.item?r.item.budget:undefined)):undefined;return b===undefined||b===null||b===''||!isFinite(+b)||+b<=0?null:+b};
+const durBadge=r=>{if(!r||!r.min)return'';const b=budOf(r),m=num(r.min),long=isLong(r);return `<span class="rb-chip ${long?'danger':''}" title="Time taken on this activity">Time taken: ${esc(fmtMin(r.min))}</span>`+(long?` <span class="rb-chip warn" title="Unusually long: confirm the worker did not forget to pause the timer.">\u26A0 Long duration</span>`:'')+(b!==null?` <span class="rb-chip ${m>b?'danger':'ok'}" title="Budget ${b} min per bed">${m>b?'Over budget by '+esc(fmtMin(m-b)):'On budget'}</span>`:'')};
 
 /* ---- data: everything is built from window.REVIEW (server 'load' -> review) and GATES ---- */
 function reqRows(){const out=[];Object.keys(GATES).sort().forEach(bed=>{const g=GATES[bed];(g&&g.steps||[]).forEach(s=>{const st=String(s.status||'OPEN').toUpperCase(),
@@ -1813,9 +1816,9 @@ function allRows(){
       const need=ports.filter(p=>!p.verified&&!p.open&&!p.checked).length,ready=!need&&pend.length>0&&pend.every(r=>r.verifiable),nOpen=ports.filter(p=>p.open).length;
       const allDone=!pend.length&&!nOpen,vAt=Math.max(...rows.map(r=>num(r.verAt)||num(r.end)));
       out.push(Object.assign({key:'g|'+k,tab:'multi',pending:need>0||ready,ready,state:need||ready?'toverify':allDone?'verified':'working',group:true,allDone,ports,need,nOpen,done:ports.filter(p=>p.verified).length,total:ports.length,
-        workers:ports.map(p=>p.name),whenMs:allDone?vAt:Math.max(...rows.map(r=>num(r.end))),old:allDone&&vAt<cut,item:{min:Math.max(...rows.map(r=>num(r.min))),notes:'',qty:''},multi:true,pendIds:pend.map(r=>r.id)},base));
+        workers:ports.map(p=>p.name),whenMs:allDone?vAt:Math.max(...rows.map(r=>num(r.end))),old:allDone&&vAt<cut,item:{min:Math.max(...rows.map(r=>num(r.min))),notes:'',qty:'',budget:rows.map(r=>r.budget).find(b=>b!==undefined&&b!==null&&b!=='')},multi:true,pendIds:pend.map(r=>r.id)},base));
       /* a fully verified shared activity stays on this tab as one grouped line (for the last 7 days); its portions go to Activity history */
-      if(allDone)rows.forEach(r=>out.push(Object.assign({key:r.id,tab:'hist',pending:false,state:'verified',workers:[r.worker],whenMs:num(r.verAt)||num(r.end),old:false,item:r,multi:true},base)));
+      if(allDone)rows.forEach(r=>out.push(Object.assign({key:r.id,tab:'hist',pending:false,state:'verified',workers:[r.worker],whenMs:num(r.verAt)||num(r.end),old:false,item:r,multi:true,peers:ports.filter(p=>String(p.wid)!==String(r.wid||r.worker)).map(p=>p.name)},base)));
       return}
     rows.forEach(r=>{
       if(r.verBy){const t=num(r.verAt)||num(r.end);out.push(Object.assign({key:r.id,tab:isReq?'req':multi?'multi':'single',pending:false,state:'verified',workers:[r.worker],whenMs:t,old:t<cut,item:r,multi},base))}
@@ -1855,7 +1858,7 @@ function bodyCell(r){
   const x=r.item||{},bits=[];if(x.qty)bits.push(x.qty);if(x.notes)bits.push(x.notes);
   const fin=r.state==='toverify'&&x.end?`<div class="rb-who">Finished ${esc(when(x.end))}</div>`:r.state==='open'?`<div class="rb-who">${r.workers.length?esc(r.workers[0]):'No worker yet'}</div>`:'';
   return fin+(bits.length?`<div class="rb-sub" title="${esc(bits.join(' \u00b7 '))}">${esc(bits.join(' \u00b7 '))}</div>`:'')}
-function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';return esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')}
+function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';const others=r.group?w.slice(1):(r.peers||[]);return esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')+(r.multi&&others.length?`<div class="rb-sub">Shared with ${esc(others.join(', '))}</div>`:'')}
 function actCell(r){
   if(r.tab==='required'){return r.state==='verified'?`Verified${r.by?' by '+esc(r.by):''}`:r.can?`<button class="rb-review" data-mr="reqver" data-k="${esc(r.key)}">${ico('check')}<span>Verify</span></button>`:''}
   if(r.group&&r.state==='verified')return'<span class="rb-sub">All portions checked and verified.</span>';
@@ -1867,13 +1870,13 @@ function actCell(r){
 function locCell(r,prev){const rep=!!(prev&&r.bed&&prev.bed===r.bed&&prev.cohort===r.cohort);
   return`<td class="w" style="${rep?'opacity:.5':''}" ${rep?'title="Same bed &amp; cohort as the row above"':''}>${esc(r.bed)||'\u2014'}${r.cohort?` <span class="rb-sep">\u00b7</span> ${esc(r.cohort)}`:''}</td>`}
 function trRow(r,prev){
-  const c=color(r.grp||r.act),cls=`${r.pending?'pending':'done'} ${r.state}${MR.focus===r.key?' focus':''}`;
+  const c=MR.tab==='history'?'#2b6cb0':color(r.grp||r.act),cls=`${r.pending?'pending':'done'} ${r.state}${MR.focus===r.key?' focus':''}`;
   const pick=(r.tab==='required'&&r.can)||(r.tab==='single'&&r.pending);
   const sid=r.key;
   const sel=pick?`<input type="checkbox" data-mr="sel" data-k="${esc(sid)}" ${MR.sel.has(sid)?'checked':''} aria-label="Select for verification">`:'';
   let detail='';
   if(r.group&&MR.open[r.key])detail=`<tr class="det" style="--rbc:${c}"><td colspan="5">${r.ports.map(p=>`<div class="row sp" style="padding:3px 0"><span><b>${esc(p.name)}</b> <span class="mu">${p.open?esc(p.st):(p.min?esc(p.min)+' min \u00b7 ':'')+'finished '+esc(when(p.end))}</span></span><span class="row">${p.open?'<span class="rb-chip">'+(p.st==='Assigned'?'Not started':p.st==='Paused'?'In progress \u00b7 paused':'In progress')+'</span>':p.verified?`<span class="rb-chip">Verified${p.by?' by '+esc(p.by):''}</span>`:p.checked?'<span class="rb-chip ok">Completed and checked</span>':`<span class="rb-chip warn">Completed, awaiting check</span><button class="rb-mini" data-mr="pone" data-k="${esc(r.key)}" data-i="${esc(p.id)}">Check portion</button>`}</span></div>`).join('')}</td></tr>`;
-  return`<tr class="h ${cls}" style="--rbc:${c}"><td class="stc" rowspan="2">${statusChip(r)}</td><td colspan="4"><div class="rb-actrow">${sel}<span class="rb-dot"></span><b>${actHtml(actLabelId(r.act))}</b>${r.bed?`<span class="rb-bed">${esc(r.bed)}</span>`:''}${durBadge(r.group?{min:r.item.min}:r.item)}</div></td></tr>
+  return`<tr class="h ${cls}" style="--rbc:${c}"><td class="stc" rowspan="2">${statusChip(r)}</td><td colspan="4"><div class="rb-actrow">${sel}<span class="rb-dot"></span><b>${actHtml(actLabelId(r.act))}</b>${r.bed?`<span class="rb-bed">${esc(r.bed)}</span>`:''}${durBadge(r.group?{min:r.item.min,budget:r.item.budget}:r.item)}</div></td></tr>
   <tr class="b ${cls}" style="--rbc:${c}"><td class="w">${bodyCell(r)}</td>${locCell(r,prev)}<td class="w">${workerCell(r)}</td><td class="w">${actCell(r)}</td></tr>${detail}`}
 function th(k,l){return`<th data-mr="sort" data-k="${k}" title="Sort">${l}${MR.sortK===k?(MR.sortDir>0?' \u25B2':' \u25BC'):''}</th>`}
 
@@ -1934,7 +1937,7 @@ function draw(){
   const cnt={required:n('required'),multi:n('multi'),single:n('single'),history:T.history.length};
   const policy={required:'The required gate steps on each bed (the steps that unlock planting or release). Verify them here or on the bed.',
     multi:"Work done by two or more workers on the same bed and activity. Check each worker's portion as they finish. Workers still working keep their sessions. The activity verifies automatically once every portion is checked.",
-    single:'Work done by one worker. Verifying is logged with your name and the time.',history:'Everything verified in the last 30 days, newest first.'}[MR.tab];
+    single:'Work done by one worker. Verifying is logged with your name and the time.',history:'Every checked and verified item from the last 30 days, newest first.'}[MR.tab];
   const subtitle={required:'Verify the steps that unlock each bed',multi:'Check each worker\u2019s portion; the activity verifies once every portion is checked',single:'Verify single-worker work and maintenance',history:'Everything verified, newest first'}[MR.tab];
   const scope=(MR.tab==='history'||MR.tab==='required')?policy:(MR.dFrom||MR.dTo?'Showing the dates you picked.':'Showing what is waiting plus work checked in the last '+ACTIVE_DAYS+' days.')+(MR.fBay?' Bay: '+bayLabel(MR.fBay)+'.':'');
   const empty=v.all.length?'No items match the filters. <button class="rb-mini" data-mr="reset">Clear filters</button>'

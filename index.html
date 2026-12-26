@@ -1780,7 +1780,8 @@ const mrov=document.getElementById('mrov'),mrbox=document.getElementById('mrbox'
 const TABS=[['required','Required activities','list'],['multi','Multi-worker approvals','users'],['single','Single-worker & maintenance','wrench'],['history','Activity history','clock']];
 const MR_LABEL={OPEN:['Not done','info'],ASSIGNED:['Assigned','info'],IN_PROGRESS:['In progress','info'],DONE:['Done, awaiting verification','warn'],VERIFIED:['Verified','ok']};
 const num=v=>{const t=+v;return isFinite(t)?t:0};
-const when=v=>v?new Date(v).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+const tms=v=>{if(v instanceof Date)return v.getTime();if(typeof v==='number')return isFinite(v)?(v<1e11?v*1000:v):0;const x=String(v==null?'':v).trim();if(!x)return 0;if(/^\d+(\.\d+)?$/.test(x))return tms(+x);const t=Date.parse(x);return isNaN(t)?0:t};
+const when=v=>{const t=tms(v);return t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''};
 const iso=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const bayOf=r=>r.bay||String(r.bed||'').replace(/-[A-Za-z]\d+$/,'');
 const bayLabel=id=>{const b=(typeof BAYS!=='undefined'?BAYS:[]).find(x=>x[0]===id);if(!b)return id;const m=String(b[1]).match(/\d+/);return m?'Bay '+m[0]:String(b[1]).split(' ').slice(0,2).join(' ')};
@@ -1805,7 +1806,7 @@ function allRows(){
      whether or not its portions are already verified, so a verified portion stays on the board while the others work. */
   const byAct={};Object.keys(g).forEach(k=>{const f=g[k][0],ek=f.bed+'|'+f.act;(byAct[ek]=byAct[ek]||{bed:f.bed,act:f.act,ks:[]}).ks.push(k)});
   const opens={};Object.keys(byAct).forEach(ek=>{const n=byAct[ek],ot=tasksOf(n.bed).filter(t=>t.act==n.act);if(!ot.length)return;
-    const since=Math.min(...ot.map(t=>new Date(t.date+'T00:00:00').getTime()).filter(x=>!isNaN(x))),endOf=k=>Math.max(...g[k].map(r=>num(r.end)));
+    const since=Math.min(...ot.map(t=>new Date(t.date+'T00:00:00').getTime()).filter(x=>!isNaN(x))),endOf=k=>Math.max(...g[k].map(r=>tms(r.end)));
     const c=n.ks.filter(k=>!isFinite(since)?g[k].some(r=>!r.verBy):endOf(k)>=since-6e4).sort((x,y)=>endOf(y)-endOf(x))[0];if(c)opens[c]=ot});
   const out=[];
   Object.keys(g).forEach(k=>{const rows=g[k],op=opens[k]||[],ws=[...new Set(rows.map(r=>r.wid||r.worker).concat(op.map(t=>String(t.w))))],multi=ws.length>1||rows.some(r=>r.multi),pend=rows.filter(r=>!r.verBy),f=rows[0],isReq=!!f.req;
@@ -1814,15 +1815,15 @@ function allRows(){
       const ports=rows.slice().sort((x,y)=>num(x.end)-num(y.end)).map(r=>({id:r.id,name:r.worker,wid:r.wid||r.worker,min:r.min,end:r.end,qty:r.qty,notes:r.notes,verified:!!r.verBy,checked:r.portionStatus==='CHECKED',by:r.verBy||'',at:r.verAt||0,open:false}))
         .concat(op.map(t=>{const u=String(t.st).toUpperCase();return{id:'open|'+t.i,name:nmW(t.w),wid:t.w,open:true,verified:false,by:'',st:u==='PAUSED'?'Paused':(['ACTIVE','IN_PROGRESS'].includes(u)||t.pr)?'In progress':'Assigned'}}));
       const need=ports.filter(p=>!p.verified&&!p.open&&!p.checked).length,ready=!need&&pend.length>0&&pend.every(r=>r.verifiable),nOpen=ports.filter(p=>p.open).length;
-      const allDone=!pend.length&&!nOpen,vAt=Math.max(...rows.map(r=>num(r.verAt)||num(r.end)));
+      const allDone=!pend.length&&!nOpen,vAt=Math.max(...rows.map(r=>tms(r.verAt)||tms(r.end)));
       out.push(Object.assign({key:'g|'+k,tab:'multi',pending:need>0||ready,ready,state:need||ready?'toverify':allDone?'verified':'working',group:true,allDone,ports,need,nOpen,done:ports.filter(p=>p.verified).length,total:ports.length,
-        workers:ports.map(p=>p.name),whenMs:allDone?vAt:Math.max(...rows.map(r=>num(r.end))),old:allDone&&vAt<cut,item:{min:Math.max(...rows.map(r=>num(r.min))),notes:'',qty:'',budget:rows.map(r=>r.budget).find(b=>b!==undefined&&b!==null&&b!=='')},multi:true,pendIds:pend.map(r=>r.id)},base));
+        workers:ports.map(p=>p.name),whenMs:allDone?vAt:Math.max(...rows.map(r=>tms(r.end))),old:allDone&&vAt<cut,item:{min:Math.max(...rows.map(r=>num(r.min))),notes:'',qty:'',budget:rows.map(r=>r.budget).find(b=>b!==undefined&&b!==null&&b!=='')},multi:true,pendIds:pend.map(r=>r.id)},base));
       /* a fully verified shared activity stays on this tab as one grouped line (for the last 7 days); its portions go to Activity history */
-      if(allDone)rows.forEach(r=>out.push(Object.assign({key:r.id,tab:'hist',pending:false,state:'verified',workers:[r.worker],whenMs:num(r.verAt)||num(r.end),old:false,item:r,multi:true,peers:ports.filter(p=>String(p.wid)!==String(r.wid||r.worker)).map(p=>p.name)},base)));
+      if(allDone)rows.forEach(r=>out.push(Object.assign({key:r.id,tab:'hist',pending:false,state:'verified',workers:[r.worker],whenMs:tms(r.verAt)||tms(r.end),old:false,item:r,multi:true,peers:ports.filter(p=>String(p.wid)!==String(r.wid||r.worker)).map(p=>p.name)},base)));
       return}
     rows.forEach(r=>{
-      if(r.verBy){const t=num(r.verAt)||num(r.end);out.push(Object.assign({key:r.id,tab:isReq?'req':multi?'multi':'single',pending:false,state:'verified',workers:[r.worker],whenMs:t,old:t<cut,item:r,multi},base))}
-      else if(!isReq)out.push(Object.assign({key:r.id,tab:'single',pending:true,state:'toverify',workers:[r.worker],whenMs:num(r.end),old:false,item:r,multi:false},base));
+      if(r.verBy){const t=tms(r.verAt)||tms(r.end);out.push(Object.assign({key:r.id,tab:isReq?'req':multi?'multi':'single',pending:false,state:'verified',workers:[r.worker],whenMs:t,old:t<cut,item:r,multi},base))}
+      else if(!isReq)out.push(Object.assign({key:r.id,tab:'single',pending:true,state:'toverify',workers:[r.worker],whenMs:tms(r.end),old:false,item:r,multi:false},base));
     })});
   return out}
 window.tabRows=tabRows;
@@ -1870,7 +1871,7 @@ function actCell(r){
 function locCell(r,prev){const rep=!!(prev&&r.bed&&prev.bed===r.bed&&prev.cohort===r.cohort);
   return`<td class="w" style="${rep?'opacity:.5':''}" ${rep?'title="Same bed &amp; cohort as the row above"':''}>${esc(r.bed)||'\u2014'}${r.cohort?` <span class="rb-sep">\u00b7</span> ${esc(r.cohort)}`:''}</td>`}
 function trRow(r,prev){
-  const c=MR.tab==='history'?'#2b6cb0':color(r.grp||r.act),cls=`${r.pending?'pending':'done'} ${r.state}${MR.focus===r.key?' focus':''}`;
+  const c=MR.tab==='history'?'#5b4bb7':color(r.grp||r.act),cls=`${r.pending?'pending':'done'} ${r.state}${MR.focus===r.key?' focus':''}`;
   const pick=(r.tab==='required'&&r.can)||(r.tab==='single'&&r.pending);
   const sid=r.key;
   const sel=pick?`<input type="checkbox" data-mr="sel" data-k="${esc(sid)}" ${MR.sel.has(sid)?'checked':''} aria-label="Select for verification">`:'';

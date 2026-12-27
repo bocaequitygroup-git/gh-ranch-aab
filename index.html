@@ -191,6 +191,7 @@ document.addEventListener('click',e=>{const inItem=e.target.closest('nav .ddm bu
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()})})();
 </script>
 <main><section class="map"><div id="mrban"></div><div class="tb" id="tb"></div><div class="tb" id="vw"></div><div class="leg" id="lg2"></div>
+<div id="dailysum"></div>
 <div id="infra"></div>
 <svg id="svg" viewBox="0 0 780 770" role="img" aria-label="Greenhouse bed map"></svg></section><aside id="side"></aside></main>
 <div class="ov" id="ov"><div class="card"><b>Sign in</b><select id="lu"></select><input id="lp" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="btn" id="lbtn" data-a="dologin">Log in</button><span class="mu">Managers and owners only.</span><div class="mu" id="lmsg" role="status" aria-live="polite" style="min-height:18px"></div></div></div>
@@ -272,6 +273,27 @@ function toast(m){const t=document.createElement('div');t.className='toast';t.te
 function mrWaiting(){try{if(typeof tabRows!='function'||S.needLogin||!S.user)return 0;const T=tabRows();return T.required.filter(r=>r.can).length+T.multi.filter(r=>r.pending).length+T.single.filter(r=>r.pending).length}catch(e){return 0}}
 function drawAlarm(){{const aa=el('aanav');if(aa)aa.style.display=(canGen()&&!IS_DEMO)?'':'none'}const n=mrWaiting(),b=el('mrban'),nv=el('mrnav');if(nv)nv.textContent='Manager review'+(n?' ('+n+')':'');if(!b)return;
 b.innerHTML=n?`<div role="alert" style="background:#B3261E;color:#fff;padding:10px 14px;margin:0 0 8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b>${n} item${n>1?'s are':' is'} waiting in Manager review (checks and verifications awaiting your attention).</b><button class="btn" data-mrev="1" style="background:#fff;color:#B3261E">Open Manager review</button></div>`:''}
+/* ---- Daily Board summary: active sessions, and activities assigned but not yet started ---- */
+const dsLive=t=>['ACTIVE','IN_PROGRESS','PAUSED'].includes(String(t.st).toUpperCase())||!!t.pr;
+const dsAssigned=t=>String(t.st).toUpperCase()==='ASSIGNED'&&!dsLive(t);
+function dailySummaryRows(){const open=S.tasks.filter(t=>t.st!=='DONE');return{active:open.filter(dsLive),assigned:open.filter(dsAssigned)}}
+function dailySummaryHtml(){if(S.needLogin||!S.user)return'';const{active,assigned}=dailySummaryRows(),nm=id=>{const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
+const row=t=>`<div class="mu" style="padding:2px 0">${esc(t.bed)} &middot; ${esc(actLabelId(t.act))} &middot; ${esc(nm(t.w))}${t.date?' &middot; '+esc(t.date):''}${t.pr?' &middot; paused':''}</div>`;
+return `<div class="card" style="margin-bottom:8px"><div class="row sp"><b>Today's activity</b><span class="mu">${active.length} active &middot; ${assigned.length} assigned, not started</span></div>
+${active.length?`<details open><summary style="cursor:pointer;font-weight:700;color:#2E7D32">Active sessions (${active.length})</summary>${active.map(row).join('')}</details>`:'<div class="mu">No active sessions right now.</div>'}
+${assigned.length?`<details><summary style="cursor:pointer;font-weight:700;color:#C77700">Assigned, not yet started (${assigned.length})</summary>${assigned.map(row).join('')}</details>`:'<div class="mu">Nothing assigned and waiting to start.</div>'}</div>`}
+/* First-login popup: same two lists, OK to close. Shown once right after a manager signs in. */
+function dailySummaryPopup(){const{active,assigned}=dailySummaryRows(),nm=id=>{const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
+const line=t=>`<div class="mu">${esc(t.bed)} &middot; ${esc(actLabelId(t.act))} &middot; ${esc(nm(t.w))}</div>`;
+let body;
+if(!active.length&&!assigned.length)body='<p class="mu">No active sessions and no activities assigned but not yet started.</p>';
+else body=`<p style="margin:0 0 4px"><b>Active sessions (${active.length})</b></p><div style="max-height:160px;overflow:auto;margin-bottom:10px">${active.length?active.map(line).join(''):'<p class="mu">None.</p>'}</div>`
+  +`<p style="margin:0 0 4px"><b>Assigned, not yet started (${assigned.length})</b></p><div style="max-height:160px;overflow:auto">${assigned.length?assigned.map(line).join(''):'<p class="mu">None.</p>'}</div>`;
+let dl=el('dsum-pop');
+if(!dl){dl=document.createElement('dialog');dl.id='dsum-pop';dl.style.cssText='width:min(460px,92vw);max-height:80vh;overflow:auto;border:1px solid #8886;border-radius:12px;padding:20px;background:Canvas;color:CanvasText';document.body.appendChild(dl)}
+dl.innerHTML=`<h4 style="margin:0 0 10px">Today's board</h4>${body}<div style="text-align:right;margin-top:12px"><button type="button" id="dsum-ok">OK</button></div>`;
+dl.querySelector('#dsum-ok').onclick=()=>dl.close();
+if(!dl.open)dl.showModal()}
 function setBoard(k){S.board=k;const errs=[];[drawTop,drawMap,side,drawGenView].forEach(f=>{try{f()}catch(e){errs.push(f.name+': '+e.message);console.error(e)}});if(errs.length)toast('Board error - '+errs[0])}
 function drawTop(){drawAlarm();document.querySelectorAll('nav [data-board]').forEach(b=>{const on=b.dataset.board===S.board;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});el('net').innerHTML=S.net=='demo'?'Demo mode (no web app URL)':S.net=='wait'?'Connecting...':S.net=='online'?`<span class="dot" style="background:#66bb6a"></span>Connected${S.upd?' - updated '+S.upd:''}`:`<span class="dot" style="background:#ef5350"></span>Not connected${S.err?': '+esc(S.err):''}`;
 el('plb').style.display=canGen()?'':'none';el('opb').style.display=canGen()?'':'none';el('arb').style.display=canGen()&&!IS_DEMO?'':'none';['tmb','lhb'].forEach(x=>{const b=el(x);if(b)b.style.display=S.user&&!IS_DEMO?'':'none'});{const w=el('wlb');if(w)w.style.display=canWater()?'':'none'}el('lg').textContent=S.user?'Log out'+(S.user.name?' ('+S.user.name+')':''):'Log in';el('ov').style.display=S.needLogin?'flex':'none';
@@ -360,7 +382,7 @@ function infraHtml(){
     </aside>
   </div>`;
 }
-function drawMap(){const inf=S.board==='infra';el('infra').style.display=inf?'':'none';el('infra').innerHTML=inf?infraHtml():'';el('svg').style.display=inf?'none':'';['tb','vw','lg2'].forEach(i=>{const x=el(i);if(x)x.style.display=inf?'none':''});if(inf)return;let y=14,h='';BAYS.forEach(b=>{h+=`<text x="12" y="${y+8}" font-size="13" font-weight="600" fill="var(--tx)">${b[1]}</text>`;y+=16;
+function drawMap(){const inf=S.board==='infra';el('infra').style.display=inf?'':'none';el('infra').innerHTML=inf?infraHtml():'';el('svg').style.display=inf?'none':'';['tb','vw','lg2','dailysum'].forEach(i=>{const x=el(i);if(x)x.style.display=inf?'none':''});if(!inf){const ds=el('dailysum');if(ds)ds.innerHTML=dailySummaryHtml()}if(inf)return;let y=14,h='';BAYS.forEach(b=>{h+=`<text x="12" y="${y+8}" font-size="13" font-weight="600" fill="var(--tx)">${b[1]}</text>`;y+=16;
 BEDS.filter(x=>x.bay==b[0]).forEach(bd=>{const st=state(bd.id),c=cohortOf(bd.id),dim=S.filt!='ALL'&&S.filt!=st,tk=tasksOf(bd.id).length,ex=exOf(bd.id).length,sel=S.sel==bd.id,rq=c?flow(bd.id).left:0;
 const lab=c?c.crop:propOf(bd.id).length?'Proposed: '+propOf(bd.id).map(p=>p.crop||p.id).join(', '):st=='UNVERIFIED'?'Not verified':'Available';
 h+=`<g class="bed" tabindex="0" role="button" data-b="${bd.id}" opacity="${dim?.25:1}" aria-label="${bd.id} ${esc(lab)}"><rect x="12" y="${y}" width="756" height="26" rx="5" fill="${fill(bd.id)}" stroke="${sel?'var(--tx)':st=='PROPOSED'?'#C77700':st=='UNVERIFIED'?'#889':'var(--ln)'}" stroke-width="${sel?2.5:1}" ${st=='PROPOSED'||st=='UNVERIFIED'?'stroke-dasharray="5 3"':''}/>
@@ -968,7 +990,7 @@ if(!el('lp').value){say('Enter your PIN.',true);break}
 S.loginBusy=true;if(lb){lb.disabled=true;lb.textContent='Signing in...'}['lu','lp'].forEach(i=>{const x=el(i);if(x)x.disabled=true});say('Checking your PIN...');
 const slow=setTimeout(()=>say('Still working. The first sign-in after a pause can take up to 20 seconds.'),6000);
 try{const r=await api('login',{user:el('lu').value,pin:el('lp').value,app:'ranch_aab',device:navigator.userAgent});S.tok=r.token;S.user=r.user;S.needLogin=false;el('lp').value='';try{sessionStorage.setItem('gh',JSON.stringify({tok:r.token,user:r.user}))}catch(x){}
-clearTimeout(slow);if(lb)lb.textContent='Loading...';say('Signed in. Loading the board...');const slow2=setTimeout(()=>say('Signed in. Still loading the board, almost there...'),8000);try{await syncPlanting_();await load();schedulePoll()}finally{clearTimeout(slow2)}say('')}
+clearTimeout(slow);if(lb)lb.textContent='Loading...';say('Signed in. Loading the board...');const slow2=setTimeout(()=>say('Signed in. Still loading the board, almost there...'),8000);try{await syncPlanting_();await load();schedulePoll()}finally{clearTimeout(slow2)}say('');try{dailySummaryPopup()}catch(x){}}
 catch(err){say(err.message||'Could not sign in',true);throw err}
 finally{clearTimeout(slow);S.loginBusy=false;if(lb){lb.disabled=false;lb.textContent='Log in'}['lu','lp'].forEach(i=>{const x=el(i);if(x)x.disabled=false})}break}
 case'refresh':{toast('Refreshing the board…');const was=t.textContent;if(t.tagName=='BUTTON'){t.disabled=true;t.textContent='Refreshing…'}try{await syncPlanting_();await load();toast('Refreshed at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'}))}finally{if(t.tagName=='BUTTON'){t.disabled=false;t.textContent=was}}break}
@@ -1992,7 +2014,7 @@ const resetView=()=>{MR.page={};MR.sel.clear();MR.focus='';MR.pc={}};
 const findRow=k=>{const T=tabRows();return[].concat(T.multi,T.single).find(r=>r.key===k)};
 async function run(fn,busyMsg){MR.busy=true;MR.msg=busyMsg;draw();
   try{const m=await fn();MR.msg=m||''}catch(x){MR.msg=x.message}
-  finally{try{await load()}catch(e){}MR.busy=false;draw()}}
+  finally{try{await load()}catch(e){}try{drawTop()}catch(e){}MR.busy=false;draw()}}
 function selectedIds(all){const T=tabRows();
   if(MR.tab==='required'){const w=T.required.filter(r=>r.can&&(all||MR.sel.has(r.key)));return[].concat(...w.map(r=>r.pendIds))}
   const w=T.single.filter(r=>r.pending&&r.item&&(all||MR.sel.has(r.key)));return w.map(r=>r.item.id)}

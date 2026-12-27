@@ -1371,14 +1371,14 @@ if(a=='lhcsv'){if(T.lab&&T.lab.length)lhCsv(T.lab);else toast('Nothing to downlo
 }catch(err){if(S.tm){S.tm.err=err.message;S.tm.busy=false;tmView()}else toast(err.message)}});
 
 /* ===== Add activity (manager): name + description; the system fills in ID, group, timing and scope ===== */
-function aaRead(){const A=S.aa;if(!A||!el('aa-name'))return;A.name=el('aa-name').value;A.desc=el('aa-desc').value;A.more=el('aa-more').open;if(el('aa-grp'))A.grp=el('aa-grp').value;A.cnt=el('aa-cnt').checked;if(el('aa-unit'))A.unit=el('aa-unit').value}
+function aaRead(){const A=S.aa;if(!A||!el('aa-name'))return;A.name=el('aa-name').value;A.desc=el('aa-desc').value;A.more=el('aa-more').open;if(el('aa-grp'))A.grp=el('aa-grp').value;A.cnt=el('aa-cnt').checked;if(el('aa-photo'))A.photo=el('aa-photo').checked;if(el('aa-unit'))A.unit=el('aa-unit').value}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-top-aa]');if(!t)return;if(!canGen()||IS_DEMO)return toast('Add activity is for the Manager role');S.aa={name:'',desc:'',grp:'',cnt:false,unit:'each',more:false,err:'',busy:false,shown:false};aaView()});
 function aaView(){const o=el('ov7'),A=S.aa;if(!o)return;o.style.display=A?'flex':'none';if(!A)return;
-const groups=[...new Set(ACTS.map(a=>String(a.group||'').trim()).concat(['Scouting']).filter(g=>g&&g!='Added activities'))].sort(),units=[...new Set(['each','bed','ft','plant','tray','tote','crate','sample'].concat(ACTS.map(a=>String(a.unit||'').trim()).filter(Boolean)))].sort();
+const groups=[...new Set(ACTS.map(a=>String(a.group||'').trim()).concat(['Scouting']).filter(g=>g&&g!='Added activities'))].sort((x,y)=>(/scout/i.test(x)?0:1)-(/scout/i.test(y)?0:1)||x.localeCompare(y)),units=[...new Set(['each','bed','ft','plant','tray','tote','crate','sample'].concat(ACTS.map(a=>String(a.unit||'').trim()).filter(Boolean)))].sort();
 o.firstElementChild.innerHTML=`<b style="font-size:16px">Add activity</b>${A.err?`<div class="wn error">${esc(A.err)}</div>`:''}
 <div class="gf"><label>Activity name<input id="aa-name" maxlength="80" placeholder="e.g. Check irrigation lines" autocomplete="off" value="${esc(A.name)}"></label><label>Description<input id="aa-desc" maxlength="300" placeholder="What the worker should do" autocomplete="off" value="${esc(A.desc)}"></label></div>
 <div class="mu">The system fills in the ID, group, timing and scope, and adds it to every bed.</div>
-<details id="aa-more" ${A.more?'open':''}><summary class="mu">More options (optional)</summary><div class="gf"><label>Group<select id="aa-grp"><option value="">Automatic (Added activities)</option>${groups.map(g=>`<option value="${esc(g)}" ${A.grp==g?'selected':''}>${esc(g)}</option>`).join('')}</select></label>${A.cnt?`<label>Quantity unit<select id="aa-unit">${units.map(u=>`<option ${A.unit==u?'selected':''}>${esc(u)}</option>`).join('')}</select></label>`:''}</div><label class="row" style="margin-top:8px"><input type="checkbox" id="aa-cnt" data-a="aacnt" ${A.cnt?'checked':''}> Workers record a quantity when they finish</label></details>
+<details id="aa-more" ${A.more?'open':''}><summary class="mu">More options (optional)</summary><div class="gf"><label>Group<select id="aa-grp"><option value="">Automatic (Added activities)</option>${groups.map(g=>`<option value="${esc(g)}" ${A.grp==g?'selected':''}>${esc(g)}</option>`).join('')}</select></label>${A.cnt?`<label>Quantity unit<select id="aa-unit">${units.map(u=>`<option ${A.unit==u?'selected':''}>${esc(u)}</option>`).join('')}</select></label>`:''}</div><label class="row" style="margin-top:8px"><input type="checkbox" id="aa-cnt" data-a="aacnt" ${A.cnt?'checked':''}> Workers record a quantity when they finish</label><label class="row" style="margin-top:6px"><input type="checkbox" id="aa-photo" data-a="aaphoto" ${A.photo?'checked':''}> Workers attach a photo when they finish</label></details>
 <div class="row"><button class="btn" data-a="aasave" ${A.busy?'disabled':''}>Add activity</button><button class="btn o" data-a="aaclose">Cancel</button></div>`;
 if(!A.busy&&!A.err&&!A.shown){A.shown=true;el('aa-name').focus()}}
 document.addEventListener('click',async e=>{if(e.target.id=='ov7'&&S.aa&&!S.aa.busy){S.aa=null;aaView();return}
@@ -1386,12 +1386,12 @@ const t=e.target.closest('[data-a]');if(!t||!/^aa/.test(t.dataset.a))return;cons
 try{if(a=='aaopen'){S.aa={name:'',desc:'',grp:'',cnt:false,unit:'each',more:false,err:'',busy:false,shown:false};aaView();return}
 const A=S.aa;if(!A)return;
 if(a=='aaclose'){if(!A.busy){S.aa=null;aaView()}return}
-if(a=='aacnt'){aaRead();aaView();return}
+if(a=='aacnt'||a=='aaphoto'){aaRead();aaView();return}
 if(a=='aasave'){aaRead();const n=A.name.replace(/\s+/g,' ').trim();A.err='';
 if(!n){A.err='Enter an activity name';aaView();return}
 if(ACTS.some(x=>String(x.name).trim().toLowerCase()==n.toLowerCase())){A.err='An activity named "'+n+'" already exists';aaView();return}
 A.busy=true;aaView();
-try{const r=await api('addActivity',{name:n,description:A.desc.trim(),group:A.grp,count:A.cnt,unit:A.cnt?A.unit:''});S.aa=null;aaView();await load();const x=r.activity;S.cat='ALL';if(x&&!S.picked.some(p=>p.act==x.name))S.picked.push({act:x.name,crew:null});all();toast('Added '+x.id+': '+x.name+' (selected below)')}
+try{const r=await api('addActivity',{name:n,description:A.desc.trim(),group:A.grp||(/scout/i.test(n)?'Scouting':'Added activities'),count:A.cnt,photo:!!A.photo,unit:A.cnt?A.unit:''});S.aa=null;aaView();await load();const x=r.activity;S.cat='ALL';if(x&&!S.picked.some(p=>p.act==x.name))S.picked.push({act:x.name,crew:null});all();toast('Added '+x.id+': '+x.name+' (selected below)')}
 catch(err){A.err=err.message;A.busy=false;aaView()}return}
 }catch(err){toast(err.message)}});
 

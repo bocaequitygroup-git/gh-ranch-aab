@@ -826,8 +826,8 @@ else{const ids=[...new Set(T.map(t=>String(t.w)))];
 /* CLOSE LABEL (decided): every board and the manager app say "Close session" for closing one worker's session. Do not use "Close task" or "Close &amp; new" for this action. */
 /* Roster state for a worker on a shared activity: In progress / In progress &middot; paused / Not started. */
 function rosterChip(t){if(!isLive(t))return'<span class="aw-chip info">Not started</span>';const p=!!t.pr||String(t.st).toUpperCase()=='PAUSED';return `<span class="aw-chip ${p?'warn':'ok'}">${p?'In progress &middot; paused':'In progress'}${t.mins!==''&&t.mins!=null?' &middot; '+t.mins+' min':''}</span>`};
-const chipOf=x=>{const r=(window.REVIEW||[]).find(z=>z.bed==b&&z.act==x.act&&z.end&&x.at&&Math.abs(z.end-x.at)<3e5);return r&&r.verBy?'<span class="aw-chip ok">Verified</span>':T.some(t=>t.act==x.act)?'<span class="aw-chip warn">Portion complete</span>':'<span class="aw-chip info">Complete</span>'};
-const rec=RECENT.filter(x=>x.bed==b).slice(0,3).map(x=>`<div class="row sp" style="padding:2px 0"><span>${esc(actLabelId(x.act))} &middot; ${esc(x.w)}</span><span>${chipOf(x)} <span class="mu">${fmT(x.at)}</span></span></div>`).join('');
+const chipOf=x=>{const r=(window.REVIEW||[]).find(z=>z.bed==b&&z.act==x.act&&z.end&&x.at&&Math.abs(z.end-x.at)<3e5);return r&&r.verBy?'<span class="aw-chip ok">Verified'+(r.verAt?' '+fmT(r.verAt):'')+'</span>':T.some(t=>t.act==x.act)?'<span class="aw-chip warn">Portion complete</span>':'<span class="aw-chip info">Complete</span>'};
+const rec=RECENT.filter(x=>x.bed==b).slice(0,3).map(x=>`<div class="row sp" style="padding:2px 0"><span>${esc(actLabelId(x.act))} &middot; ${esc(x.w)}</span><span>${chipOf(x)} <span class="mu">Finished ${fmT(x.at)}</span></span></div>`).join('');
 return `<div class="card aw-box"><b>Active dispatches on ${esc(b)}</b>${T.length?seg:''}${body}${rec?`<div class="mu" style="margin:8px 0 2px;font-weight:700">Recently completed</div>${rec}`:''}</div>`}
 function nrDispatches(b){return activeWork(b)}
 function nrOverview(b){const c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b),cc=c?c.id:pr?pr.id:'',win=c?c.win:(pr&&pr.win)||'';

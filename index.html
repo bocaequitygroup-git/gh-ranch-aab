@@ -310,11 +310,16 @@ function activeRowHtml(t){
     <div style="font-size:13px;margin-top:4px">${clock}</div>
   </div>`;
 }
+/* Today's activity dropdowns: what the user last chose survives the board's refreshes. Active starts open; assigned starts closed. */
+let sumOpen={act:true,asg:false};
+document.addEventListener('toggle',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.sum;if(k)sumOpen[k]=e.target.open},true);
+/* Bulk assign: one clear button, on the Overview and Activity tabs of a bed. Opens the same dialog as "Assign open steps". */
+function bulkBarHtml(b){return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#FFF4E5;border:2px solid #E65100;border-radius:10px;padding:10px 12px;margin:8px 0"><button type="button" class="btn" data-a="nrscroll" style="background:#E65100;border-color:#E65100;color:#fff;font-size:16px;font-weight:800;padding:10px 18px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.25)">&#128101; Bulk assign activities</button><span class="mu" style="font-size:13px">Pick several activities and workers for Bed ${esc(b)} at once.</span></div>`}
 function dailySummaryHtml(){if(S.needLogin||!S.user)return'';const{active,assigned}=dailySummaryRows(),nm=id=>{const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
 const row=t=>`<div class="mu" style="padding:2px 0">${esc(t.bed)} &middot; ${esc(actLabelId(t.act))} &middot; ${esc(nm(t.w))}${t.date?' &middot; '+esc(t.date):''}${t.pr?' &middot; paused':''}</div>${dsLive(t)?liveBudgetHtml(t):''}`;
 return `<div class="card" style="margin-bottom:8px"><div class="row sp"><b>Today's activity</b><span class="mu">${active.length} active &middot; ${assigned.length} assigned, not started</span></div>
-${active.length?`<details open><summary style="cursor:pointer;font-weight:700;color:#2E7D32">Active sessions (${active.length})</summary>${active.map(activeRowHtml).join('')}</details>`:'<div class="mu">No active sessions right now.</div>'}
-${assigned.length?`<details><summary style="cursor:pointer;font-weight:700;color:#C77700">Assigned, not yet started (${assigned.length})</summary>${assigned.map(row).join('')}</details>`:'<div class="mu">Nothing assigned and waiting to start.</div>'}</div>`}
+${active.length?`<details data-sum="act" ${sumOpen.act?'open':''}><summary style="cursor:pointer;font-weight:700;color:#2E7D32">Active sessions (${active.length})</summary>${active.map(activeRowHtml).join('')}</details>`:'<div class="mu">No active sessions right now.</div>'}
+${assigned.length?`<details data-sum="asg" ${sumOpen.asg?'open':''}><summary style="cursor:pointer;font-weight:700;color:#C77700">Assigned, not yet started (${assigned.length})</summary>${assigned.map(row).join('')}</details>`:'<div class="mu">Nothing assigned and waiting to start.</div>'}</div>`}
 /* First-login popup: same two lists, OK to close. Shown once right after a manager signs in. */
 function dailySummaryPopup(){const{active,assigned}=dailySummaryRows(),nm=id=>{const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
 const line=t=>`<div class="mu">${esc(t.bed)} &middot; ${esc(actLabelId(t.act))} &middot; ${esc(nm(t.w))}</div>`;
@@ -902,6 +907,7 @@ function side(){if(S.board==='infra'&&!S.sel){el('side').innerHTML='<h2>Infrastr
 const NR=notReady(b);if(!NR&&(S.tab=='Required'||S.tab=='Release'))S.tab='Overview';if(NR&&S.tab=='Harvest')S.tab='Overview';
 const c=cohortOf(b),st=state(b);let h=`<div class="row sp"><h2>Bed ${b}</h2><span class="row"><button class="btn" data-a="onemany" style="background:#d9791f;border-color:#d9791f;color:#fff">&#128100; One worker to many beds</button><button class="btn o" data-a="close">Close</button></span></div><div class="mu">${esc(bayName(b))}${c?' &middot; '+esc(c.crop)+' &middot; '+esc(c.id):''} &middot; GREENHOUSE bed</div>${c?'<div class="mu">Plan: '+esc(c.id)+' | Window: '+(c.win?esc(c.win):dBlank)+' &nbsp; Active: '+esc(c.id)+' | Act. DOB: '+((c.adob||(c.stage=='PRE_PLANTING'?'':c.dob))||'not planted yet')+'</div>':propOf(b).length?'<div class="mu">Plan: '+esc(propOf(b)[0].id)+' | Planned planting: '+pDate(propOf(b)[0])+' &nbsp; Active: none yet</div>':''}<div class="mu" style="margin:3px 0 6px"><span class="tag" style="background:${BSC[bedStatus(b)]||'#889'}">${bedStatus(b)}</span>${c?' '+esc(c.crop):''}${readyTag(b)}${c&&c.sf?' <span class="tag sf">Shortfall</span>':''}</div><div class="tabs">${['Overview','Activity','Verified','Exceptions','Harvest'].map(t=>`<button class="${S.tab==t?'on':''}" data-t="${t}">${t}</button>`).join('')}</div>`;
 if(NR)h=nrHead(b);
+if(!S.multi&&(S.tab=='Overview'||S.tab=='Activity'))h+=bulkBarHtml(b);
 if(NR&&S.tab=='Overview')h+=nrOverview(b);else if(NR&&S.tab=='Required')h+=nrRequired(b);else if(NR&&S.tab=='Release')h+=nrRelease(b);
 if(!NR&&S.tab=='Overview'){h+=occCard(b);h+=emptyOcc(b);h+=nextCard(b);h+=liveCard(b);h+='<p><button class="btn" data-t="Activity">Open activities</button></p>';h+=activeWork(b);h+=planVsActive(b);h+=winCard(b);h+=devCard(b);h+=pastDue(b);h+=propInfo(c);h+=readyCard(b);h+=clearedCard(b);h+=c?`<div class="row">${
 ''}${c.stage!='TERMINATED'&&c.stage!='HARVEST_COMPLETE'?'<button class="btn o" data-a="move">Move cohort</button><button class="btn r" data-a="term">Terminate</button>':''}</div>${gnote(b)}`

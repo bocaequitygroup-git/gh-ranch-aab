@@ -1693,6 +1693,7 @@ finally{btn.disabled=false;btn.textContent='Shortfall crop'}};
 /* ---- Manager Review Board (ported from the open-field board: icon tabs, grouped two-line rows, filters, right-hand review panel) ---- */
 #mrov{--warn:#C77700;--ok:#2e7d32;--info:#5B8FC9;--danger:#b3261e;--rbline:var(--ln)}
 #mrov .card{width:min(1220px,96vw);height:min(84vh,820px);max-height:92vh;min-width:min(680px,94vw);min-height:420px;overflow:auto;resize:both;display:block;padding:16px 18px;margin:0}
+.rb-desc{font-size:12px;color:var(--mu);margin-bottom:3px;line-height:1.35}.rb-date{font-size:12px;font-weight:700;margin-top:2px}.rb-date.done{color:#2b6cb0}.rb-date.ver{color:#2e7d32}
 .rb-wdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
 .rb-ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-3px}
 .rbx-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
@@ -1792,7 +1793,9 @@ const color=n=>{let h=0;const k=String(n||'');for(let i=0;i<k.length;i++)h=(h*31
 const actHtml=a=>{const m=/^(ACT_\d+)\s*[:\u00b7-]?\s*(.*)$/i.exec(String(a||''));return m?`${esc(m[1])} <span class="rb-sep">\u00b7</span> ${esc(m[2])}`:esc(a)};
 const cropOf=c=>String(c||'').split('-')[0];
 const isLong=r=>num(r.min)>=LONG_MIN||/forgot|forgo(t|tten)?\s*(to\s*)?pause|never paused|didn.?t pause/i.test(String(r.notes||''));
-const durBadge=r=>!r||!r.min?'':`<span class="rb-chip ${isLong(r)?'danger':''}" title="Logged duration">${esc(r.min)} min</span>`+(isLong(r)?` <span class="rb-chip warn" title="Unusually long: confirm the worker did not forget to pause the timer.">\u26A0 Long duration</span>`:'');
+const fmtMin=m=>{const n=Math.round(num(m));if(n<60)return n+' min';const h=Math.floor(n/60),mm=n%60;return h+' h'+(mm?' '+mm+' min':'')};
+const budOf=r=>{const b=r?(r.budget!==undefined&&r.budget!==''?r.budget:(r.item?r.item.budget:undefined)):undefined;return b===undefined||b===null||b===''||!isFinite(+b)||+b<=0?null:+b};
+const durBadge=r=>{if(!r||!r.min)return'';const b=budOf(r),m=num(r.min),long=isLong(r);return `<span class="rb-chip ${long?'danger':''}" title="Time taken on this activity">Time taken: ${esc(fmtMin(r.min))}</span>`+(long?` <span class="rb-chip warn" title="Unusually long: confirm the worker did not forget to pause the timer.">\u26A0 Long duration</span>`:'')+(b!==null?` <span class="rb-chip ${m>b?'danger':'ok'}" title="Budget ${b} min per bed">${m>b?'Over budget by '+esc(fmtMin(m-b)):'On budget'}</span>`:'')};
 
 /* ---- data: everything is built from window.REVIEW (server 'load' -> review) and GATES ---- */
 /* Planting-phase activities are not review items: the bed card verifies the bed ready to plant and records the planting date. */
@@ -1820,9 +1823,9 @@ function allRows(){
       const need=ports.filter(p=>!p.verified&&!p.open&&!p.checked).length,ready=!need&&pend.length>0&&pend.every(r=>r.verifiable),nOpen=ports.filter(p=>p.open).length;
       const allDone=!pend.length&&!nOpen,vAt=Math.max(...rows.map(r=>tms(r.verAt)||tms(r.end)));
       out.push(Object.assign({key:'g|'+k,tab:'multi',pending:need>0||ready,ready,state:need||ready?'toverify':allDone?'verified':'working',group:true,allDone,ports,need,nOpen,done:ports.filter(p=>p.verified).length,total:ports.length,
-        workers:ports.map(p=>p.name),whenMs:allDone?vAt:Math.max(...rows.map(r=>tms(r.end))),old:allDone&&vAt<cut,item:{min:Math.max(...rows.map(r=>num(r.min))),notes:'',qty:''},multi:true,pendIds:pend.map(r=>r.id)},base));
+        workers:ports.map(p=>p.name),whenMs:allDone?vAt:Math.max(...rows.map(r=>tms(r.end))),old:allDone&&vAt<cut,item:{min:Math.max(...rows.map(r=>num(r.min))),notes:'',qty:'',budget:rows.map(r=>r.budget).find(b=>b!==undefined&&b!==null&&b!=='')},multi:true,pendIds:pend.map(r=>r.id)},base));
       /* a fully verified shared activity stays on this tab as one grouped line (for the last 7 days); its portions go to Activity history */
-      if(allDone)rows.forEach(r=>out.push(Object.assign({key:r.id,tab:'hist',pending:false,state:'verified',workers:[r.worker],whenMs:tms(r.verAt)||tms(r.end),old:false,item:r,multi:true},base)));
+      if(allDone)rows.forEach(r=>out.push(Object.assign({key:r.id,tab:'hist',pending:false,state:'verified',workers:[r.worker],whenMs:tms(r.verAt)||tms(r.end),old:false,item:r,multi:true,peers:ports.filter(p=>String(p.wid)!==String(r.wid||r.worker)).map(p=>p.name)},base)));
       return}
     rows.forEach(r=>{
       if(r.verBy){const t=tms(r.verAt)||tms(r.end);out.push(Object.assign({key:r.id,tab:isReq?'req':multi?'multi':'single',pending:false,state:'verified',workers:[r.worker],whenMs:t,old:t<cut,item:r,multi},base))}
@@ -1838,7 +1841,7 @@ function reqEnrich(q){
   const hits=(window.REVIEW||[]).filter(z=>z.bed===q.bed&&z.act===q.act&&z.verBy);
   if(!hits.length)return q;
   const who=[...new Set(hits.map(z=>z.worker).filter(Boolean))];
-  return Object.assign(q,{whenMs:Math.max(...hits.map(z=>tms(z.verAt)||tms(z.end))),workers:who.length?who:q.workers,peers:who.slice(1),multi:who.length>1||q.multi});
+  const lastEnd=Math.max(...hits.map(z=>tms(z.end))),lastVer=Math.max(...hits.map(z=>tms(z.verAt)||tms(z.end)));const bud=hits.map(z=>z.budget).find(b=>b!==undefined&&b!==null&&b!=='');return Object.assign(q,{whenMs:lastVer,workers:who.length?who:q.workers,peers:who.slice(1),multi:who.length>1||q.multi,item:{end:lastEnd,verAt:lastVer,min:Math.max(...hits.map(z=>num(z.min))),budget:bud,qty:'',notes:''}});
 }
 function requiredRows(a){const nmW=id=>{const w=(typeof WORKERS!=='undefined'?WORKERS:[]).find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
   return reqRows().map(reqEnrich).map(q=>{const g=a.find(r=>r.group&&r.state!=='verified'&&r.bed===q.bed&&r.act===q.act);if(g)return g;
@@ -1864,15 +1867,23 @@ const waitingN=rows=>rows.filter(r=>r.pending&&(r.tab!=='required'||r.can)).leng
 function statusChip(r){const st=(c,i,t)=>`<span class="rb-st ${c}">${ico(i)}<span>${t}</span></span>`;
   if(r.state==='open'){const L=MR_LABEL[r.openSt]||[r.openSt,'info'];return st(L[1],'clock',esc(L[0]).replace(', ',',<br>'))}
   return({toverify:st('warn','clock','To verify'),working:st('info','clock','Others<br>working'),verified:st('ok','checkc','Verified')})[r.state]||''}
+/* description, completed date (blue) and verified date (green) for any row on any tab */
+const actDesc=n=>{const a=(typeof ACTS!=='undefined'?ACTS:[]).find(x=>x.name===n);return a&&a.desc?String(a.desc):''};
+const dateRow=(lbl,t,cls)=>t?`<div class="rb-date ${cls}">${lbl} ${esc(when(t))}</div>`:'';
+function infoBlock(r){const x=r.item||{};const ports=r.ports||[];
+  const end=r.group?Math.max(0,...ports.map(p=>tms(p.end))):tms(x.end);
+  const ver=r.group?(r.allDone?Math.max(0,...ports.map(p=>tms(p.at))):0):(r.state==='verified'?(tms(x.verAt)||tms(r.whenMs)):0);
+  const desc=actDesc(r.act);
+  return (desc?`<div class="rb-desc">${esc(desc)}</div>`:'')+dateRow('Completed',end,'done')+dateRow('Verified',ver,'ver');}
 function bodyCell(r){
   if(r.group){const prog=`${r.ports.filter(p=>p.verified||p.checked).length} of ${r.total} checked${r.need?` <span class="rb-need">\u00b7</span> <b class="rb-need">${r.need} need${r.need===1?'s':''} your verification</b>`:''}${r.nOpen?` <span class="rb-need">\u00b7</span> ${r.nOpen} still working`:''}${r.allDone?'':' <br><span class="rb-sub">Verify unlocks when every worker is done and checked.</span>'}`;
-    return `<div class="rb-who">${esc(r.workers.join(', '))}</div><div class="rb-prog">${ico('checkc')}<span>${prog}</span><button class="rb-link" data-mr="open" data-k="${esc(r.key)}">${MR.open[r.key]?'Hide portions \u25B4':(r.state==='verified'?'Show portions':'Check portions')+' \u25BE'}</button></div>`}
+    return infoBlock(r)+`<div class="rb-who">${esc(r.workers.join(', '))}</div><div class="rb-prog">${ico('checkc')}<span>${prog}</span><button class="rb-link" data-mr="open" data-k="${esc(r.key)}">${MR.open[r.key]?'Hide portions \u25B4':(r.state==='verified'?'Show portions':'Check portions')+' \u25BE'}</button></div>`}
   const x=r.item||{},bits=[];if(x.qty)bits.push(x.qty);if(x.notes)bits.push(x.notes);
-  const fin=r.state==='toverify'&&x.end?`<div class="rb-who">Finished ${esc(when(x.end))}</div>`:r.state==='open'?`<div class="rb-who">${r.workers.length?esc(r.workers[0]):'No worker yet'}</div>`:r.state==='verified'&&x.end?`<div class="rb-who">Done ${esc(when(x.end))}</div>`:'';
-  return fin+(bits.length?`<div class="rb-sub" title="${esc(bits.join(' \u00b7 '))}">${esc(bits.join(' \u00b7 '))}</div>`:'')}
-function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';return `<span class="rb-wdot" style="background:${color(w[0])}"></span>`+esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')}
+  const who=r.state==='open'?`<div class="rb-who">${r.workers.length?esc(r.workers[0]):'No worker yet'}</div>`:'';
+  return infoBlock(r)+who+(bits.length?`<div class="rb-sub" title="${esc(bits.join(' \u00b7 '))}">${esc(bits.join(' \u00b7 '))}</div>`:'')}
+function workerCell(r){const w=r.workers;if(!w.length)return'\u2014';const others=r.group?w.slice(1):(r.peers||[]);return `<span class="rb-wdot" style="background:${color(w[0])}"></span>`+esc(w[0])+(w.length>1?` <span class="rb-chip" title="${esc(w.join(', '))}">+${w.length-1}</span>`:'')+(r.multi?' <span class="rb-chip">shared</span>':'')+(r.multi&&others.length?`<div class="rb-sub">Shared with ${esc(others.join(', '))}</div>`:'')}
 function actCell(r){
-  if(r.tab==='required'){return r.state==='verified'?`Verified${r.by?' by '+esc(r.by):''}${r.whenMs?'<div class="rb-sub">'+esc(when(r.whenMs))+'</div>':''}`:r.can?`<button class="rb-review" data-mr="reqver" data-k="${esc(r.key)}">${ico('check')}<span>Verify</span></button>`:''}
+  if(r.tab==='required'){return r.state==='verified'?`Verified${r.by?' by '+esc(r.by):''}`:r.can?`<button class="rb-review" data-mr="reqver" data-k="${esc(r.key)}">${ico('check')}<span>Verify</span></button>`:''}
   if(r.group&&r.state==='verified')return'<span class="rb-sub">All portions checked and verified'+(r.whenMs?' \u00b7 '+esc(when(r.whenMs)):'')+'</span>';
   if(r.group&&!r.pending)return'<span class="rb-sub">Waiting for the other workers to finish.</span>';
   if(r.pending)return`<button class="rb-review ${MR.focus===r.key?'on':''}" data-mr="focus" data-k="${esc(r.key)}" aria-pressed="${MR.focus===r.key}">${ico('check')}<span>Review</span></button>`;
@@ -1888,7 +1899,7 @@ function trRow(r,prev){
   const sel=pick?`<input type="checkbox" data-mr="sel" data-k="${esc(sid)}" ${MR.sel.has(sid)?'checked':''} aria-label="Select for verification">`:'';
   let detail='';
   if(r.group&&MR.open[r.key])detail=`<tr class="det" style="--rbc:${c}"><td colspan="5">${r.ports.map(p=>`<div class="row sp" style="padding:3px 0"><span><b>${esc(p.name)}</b> <span class="mu">${p.open?esc(p.st):(p.min?esc(p.min)+' min \u00b7 ':'')+'finished '+esc(when(p.end))}</span></span><span class="row">${p.open?'<span class="rb-chip">'+(p.st==='Assigned'?'Not started':p.st==='Paused'?'In progress \u00b7 paused':'In progress')+'</span>':p.verified?`<span class="rb-chip">Verified${p.by?' by '+esc(p.by):''}</span>`:p.checked?'<span class="rb-chip ok">Completed and checked</span>':`<span class="rb-chip warn">Completed, awaiting check</span><button class="rb-mini" data-mr="pone" data-k="${esc(r.key)}" data-i="${esc(p.id)}">Check portion</button>`}</span></div>`).join('')}</td></tr>`;
-  return`<tr class="h ${cls}" style="--rbc:${c}"><td class="stc" rowspan="2">${statusChip(r)}</td><td colspan="4"><div class="rb-actrow">${sel}<span class="rb-dot"></span><b>${actHtml(actLabelId(r.act))}</b>${r.bed?`<span class="rb-bed">${esc(r.bed)}</span>`:''}${durBadge(r.group?{min:r.item.min}:r.item)}</div></td></tr>
+  return`<tr class="h ${cls}" style="--rbc:${c}"><td class="stc" rowspan="2">${statusChip(r)}</td><td colspan="4"><div class="rb-actrow">${sel}<span class="rb-dot"></span><b>${actHtml(actLabelId(r.act))}</b>${r.bed?`<span class="rb-bed">${esc(r.bed)}</span>`:''}${durBadge(r.group?{min:r.item.min,budget:r.item.budget}:r.item)}</div></td></tr>
   <tr class="b ${cls}" style="--rbc:${c}"><td class="w">${bodyCell(r)}</td>${locCell(r,prev)}<td class="w">${workerCell(r)}</td><td class="w">${actCell(r)}</td></tr>${detail}`}
 function th(k,l){return`<th data-mr="sort" data-k="${k}" title="Sort">${l}${MR.sortK===k?(MR.sortDir>0?' \u25B2':' \u25BC'):''}</th>`}
 
@@ -1949,7 +1960,7 @@ function draw(){
   const cnt={required:n('required'),multi:n('multi'),single:n('single'),history:T.history.length};
   const policy={required:'The required gate steps on each bed (the steps that unlock planting or release). Verify them here or on the bed.',
     multi:"Work done by two or more workers on the same bed and activity. Check each worker's portion as they finish. Workers still working keep their sessions. The activity verifies automatically once every portion is checked.",
-    single:'Work done by one worker. Verifying is logged with your name and the time.',history:'Everything verified in the last 30 days, newest first.'}[MR.tab];
+    single:'Work done by one worker. Verifying is logged with your name and the time.',history:'Every checked and verified item from the last 30 days, newest first.'}[MR.tab];
   const subtitle={required:'Verify the steps that unlock each bed',multi:'Check each worker\u2019s portion; the activity verifies once every portion is checked',single:'Verify single-worker work and maintenance',history:'Everything verified, newest first'}[MR.tab];
   const scope=(MR.tab==='history'||MR.tab==='required')?policy:(MR.dFrom||MR.dTo?'Showing the dates you picked.':'Showing what is waiting plus work checked in the last '+ACTIVE_DAYS+' days.')+(MR.fBay?' Bay: '+bayLabel(MR.fBay)+'.':'');
   const empty=v.all.length?'No items match the filters. <button class="rb-mini" data-mr="reset">Clear filters</button>'

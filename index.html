@@ -295,10 +295,25 @@ setInterval(()=>{document.querySelectorAll('[data-live]').forEach(el=>{const t=S
 const dsLive=t=>['ACTIVE','IN_PROGRESS','PAUSED'].includes(String(t.st).toUpperCase())||!!t.pr;
 const dsAssigned=t=>String(t.st).toUpperCase()==='ASSIGNED'&&!dsLive(t);
 function dailySummaryRows(){const open=S.tasks.filter(t=>t.st!=='DONE');return{active:open.filter(dsLive),assigned:open.filter(dsAssigned)}}
+/* One active session per block: activity, then bed / worker / date, then time and budget. Status sits at the right end, in orange. */
+function activeRowHtml(t){
+  const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(t.w).toLowerCase()),who=w?w.name:t.w;
+  const stTxt=t.pr?'Paused'+(t.pr!=='paused'?' · '+esc(t.pr):''):'Running';
+  const e=liveNow(t),bs=budgetStatus(t);
+  const clock=t.elapsedMs===undefined?'<span class="mu">Live time needs the updated Code_GH.gs</span>'
+    :`<span>Time taken <b data-live="${esc(t.sid)}" style="font-family:monospace;font-size:15px;font-weight:800;color:#1565C0">${e==null?'start time not recorded':fmtHMS(e)}</b></span>`
+      +(t.budget>0?` <span class="mu">&middot; budget ${t.budget} min</span>`:'')
+      +(bs?` <b data-budget="${esc(t.sid)}" style="color:${bs.col}">&middot; ${esc(bs.txt)}</b>`:'');
+  return `<div style="padding:8px 2px;border-bottom:1px solid #d9dfd9">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b>${esc(actLabelId(t.act))}</b><span style="white-space:nowrap;background:#FFF1DC;color:#C77700;border:1px solid #C77700;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700">${stTxt}</span></div>
+    <div class="mu" style="font-size:12px;margin-top:2px">${esc(t.bed)} &middot; ${esc(who)}${t.date?' &middot; '+esc(t.date):''}</div>
+    <div style="font-size:13px;margin-top:4px">${clock}</div>
+  </div>`;
+}
 function dailySummaryHtml(){if(S.needLogin||!S.user)return'';const{active,assigned}=dailySummaryRows(),nm=id=>{const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
 const row=t=>`<div class="mu" style="padding:2px 0">${esc(t.bed)} &middot; ${esc(actLabelId(t.act))} &middot; ${esc(nm(t.w))}${t.date?' &middot; '+esc(t.date):''}${t.pr?' &middot; paused':''}</div>${dsLive(t)?liveBudgetHtml(t):''}`;
 return `<div class="card" style="margin-bottom:8px"><div class="row sp"><b>Today's activity</b><span class="mu">${active.length} active &middot; ${assigned.length} assigned, not started</span></div>
-${active.length?`<details open><summary style="cursor:pointer;font-weight:700;color:#2E7D32">Active sessions (${active.length})</summary>${active.map(row).join('')}</details>`:'<div class="mu">No active sessions right now.</div>'}
+${active.length?`<details open><summary style="cursor:pointer;font-weight:700;color:#2E7D32">Active sessions (${active.length})</summary>${active.map(activeRowHtml).join('')}</details>`:'<div class="mu">No active sessions right now.</div>'}
 ${assigned.length?`<details><summary style="cursor:pointer;font-weight:700;color:#C77700">Assigned, not yet started (${assigned.length})</summary>${assigned.map(row).join('')}</details>`:'<div class="mu">Nothing assigned and waiting to start.</div>'}</div>`}
 /* First-login popup: same two lists, OK to close. Shown once right after a manager signs in. */
 function dailySummaryPopup(){const{active,assigned}=dailySummaryRows(),nm=id=>{const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};

@@ -247,7 +247,7 @@ const BED_READY={};   /* cohorts whose bed this manager verified ready this sess
 const isPropagationAct=a=>/^act-propagation/i.test(String(a.name||''))||/propagation\s*&\s*nursery/i.test(String(a.group||''))||/^propagation$/i.test(String(a.phase||''));
 async function load(){let r;try{r=await api('load')}catch(e){if(S.net!='offline')throw e;S.net='wait';try{drawTop()}catch(x){}r=await api('load')}   /* one automatic retry: the first call after idle is an Apps Script cold start */
 BAYS.length=BEDS.length=STATIONS.length=C.length=P.length=0;S.tasks.length=0;
-ACTS.length=0;ACTS.push(...(r.activities||[]).filter(a=>!isPropagationAct(a)));   /* propagation/nursery runs outside the bed boards */if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);STATIONS.push(...(r.stations||[]));C.push(...r.cohorts);C.forEach(c=>{if(BED_READY[c.id])c.ver=true});P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i})));
+ACTS.length=0;ACTS.push(...(r.activities||[]).filter(a=>!isPropagationAct(a)));   /* propagation/nursery runs outside the bed boards */if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);STATIONS.push(...(r.stations||[]));C.push(...r.cohorts);C.forEach(c=>{if(BED_READY[c.id])c.ver=true});P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i,recv:Date.now()})));
 if(r.workers&&r.workers.length){WORKERS.length=0;WORKERS.push(...r.workers)}
 HIST.length=0;HIST.push(...(r.history||[]));Object.keys(DONE).forEach(k=>delete DONE[k]);Object.assign(DONE,r.done||{});RECENT.length=0;RECENT.push(...(r.review||[]).filter(x=>x.end).sort((x,y)=>y.end-x.end).map(x=>({bed:x.bed,act:x.act,w:x.worker,at:x.end})));OVLOG.length=0;OVLOG.push(...(r.ovLog||[]));Object.keys(OVR).forEach(k=>delete OVR[k]);Object.assign(OVR,r.ovr||{});Object.keys(GATES).forEach(k=>delete GATES[k]);(r.gates||[]).forEach(g=>{GATES[g.bed]=g});window.REVIEW=Array.isArray(r.review)?r.review:[];window.REVIEW_OK=Array.isArray(r.review);S.upd=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 /* ---- Background auto-refresh: the board is a pull snapshot (FIELD_LIVE_SESSION etc. are only re-read on login, a write action, or Refresh), so a worker finishing a task on their own phone never pushes to an open manager tab on its own. This polls quietly and re-renders, without disturbing anything the manager is actively doing. ---- */
@@ -273,12 +273,29 @@ function toast(m){const t=document.createElement('div');t.className='toast';t.te
 function mrWaiting(){try{if(typeof tabRows!='function'||S.needLogin||!S.user)return 0;const T=tabRows();return T.required.filter(r=>r.can).length+T.multi.filter(r=>r.pending).length+T.single.filter(r=>r.pending).length}catch(e){return 0}}
 function drawAlarm(){{const aa=el('aanav');if(aa)aa.style.display=(canGen()&&!IS_DEMO)?'':'none'}const n=mrWaiting(),b=el('mrban'),nv=el('mrnav');if(nv)nv.textContent='Manager review'+(n?' ('+n+')':'');if(!b)return;
 b.innerHTML=n?`<div role="alert" style="background:#B3261E;color:#fff;padding:10px 14px;margin:0 0 8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b>${n} item${n>1?'s are':' is'} waiting in Manager review (checks and verifications awaiting your attention).</b><button class="btn" data-mrev="1" style="background:#fff;color:#B3261E">Open Manager review</button></div>`:''}
+/* ---- live clock and budget for active sessions ---- */
+const liveNow=t=>t.elapsedMs==null?null:t.elapsedMs+(t.running?Date.now()-(t.recv||Date.now()):0);
+function fmtHMS(ms){const s=Math.max(0,Math.floor(ms/1000)),hh=Math.floor(s/3600),mm=Math.floor(s%3600/60),ss=s%60;return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0')}
+function minTxt(m){m=Math.max(0,Math.round(m));const hh=Math.floor(m/60),r=m%60;return (hh?hh+' h ':'')+r+' min'}
+function budgetStatus(t){
+  const e=liveNow(t);if(e==null)return null;
+  if(!(t.budget>0))return{col:'#6B7280',txt:'No budget set'};
+  const used=e/60000,left=Math.round(t.budget-used),over=Math.round(used-t.budget);
+  if(over>0)return{col:'#B3261E',txt:'Over budget by '+minTxt(over)};
+  if(left>0)return{col:'#2E7D32',txt:'Under budget · '+minTxt(left)+' left'};
+  return{col:'#C77700',txt:'On budget'};
+}
+function liveBudgetHtml(t){
+  const e=liveNow(t),bs=budgetStatus(t);
+  return `<div class="mu" style="font-size:12px;margin-top:2px">Time taken <b data-live="${esc(t.sid)}" style="font-family:monospace;font-size:14px;color:inherit">${e==null?'start time not recorded':fmtHMS(e)}</b> · ${t.running?'running':'paused'}${t.budget>0?' · budget '+t.budget+' min':''}${bs?` · <b data-budget="${esc(t.sid)}" style="color:${bs.col}">${esc(bs.txt)}</b>`:''}</div>`;
+}
+setInterval(()=>{document.querySelectorAll('[data-live]').forEach(el=>{const t=S.tasks.find(x=>x.sid===el.dataset.live);if(!t)return;const e=liveNow(t);if(e!=null)el.textContent=fmtHMS(e);const bs=budgetStatus(t),bd=document.querySelector('[data-budget="'+el.dataset.live+'"]');if(bd&&bs){bd.textContent=bs.txt;bd.style.color=bs.col}})},1000);
 /* ---- Daily Board summary: active sessions, and activities assigned but not yet started ---- */
 const dsLive=t=>['ACTIVE','IN_PROGRESS','PAUSED'].includes(String(t.st).toUpperCase())||!!t.pr;
 const dsAssigned=t=>String(t.st).toUpperCase()==='ASSIGNED'&&!dsLive(t);
 function dailySummaryRows(){const open=S.tasks.filter(t=>t.st!=='DONE');return{active:open.filter(dsLive),assigned:open.filter(dsAssigned)}}
 function dailySummaryHtml(){if(S.needLogin||!S.user)return'';const{active,assigned}=dailySummaryRows(),nm=id=>{const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
-const row=t=>`<div class="mu" style="padding:2px 0">${esc(t.bed)} &middot; ${esc(actLabelId(t.act))} &middot; ${esc(nm(t.w))}${t.date?' &middot; '+esc(t.date):''}${t.pr?' &middot; paused':''}</div>`;
+const row=t=>`<div class="mu" style="padding:2px 0">${esc(t.bed)} &middot; ${esc(actLabelId(t.act))} &middot; ${esc(nm(t.w))}${t.date?' &middot; '+esc(t.date):''}${t.pr?' &middot; paused':''}</div>${dsLive(t)?liveBudgetHtml(t):''}`;
 return `<div class="card" style="margin-bottom:8px"><div class="row sp"><b>Today's activity</b><span class="mu">${active.length} active &middot; ${assigned.length} assigned, not started</span></div>
 ${active.length?`<details open><summary style="cursor:pointer;font-weight:700;color:#2E7D32">Active sessions (${active.length})</summary>${active.map(row).join('')}</details>`:'<div class="mu">No active sessions right now.</div>'}
 ${assigned.length?`<details><summary style="cursor:pointer;font-weight:700;color:#C77700">Assigned, not yet started (${assigned.length})</summary>${assigned.map(row).join('')}</details>`:'<div class="mu">Nothing assigned and waiting to start.</div>'}</div>`}

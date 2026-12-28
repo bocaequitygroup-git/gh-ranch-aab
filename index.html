@@ -208,7 +208,7 @@ let TIMEOUT=45000;const IS_DEMO=!/^https:\/\/script\.google\.com\/macros\//.test
 const STAGE={PRE_PLANTING:'#D8CFAE',GROWING:'#8FBF8A',HARVEST_READY:'#2E7D32',HARVEST_COMPLETE:'#7C8B98',TERMINATED:'#C9C2AE'};
 const QCOL={MUST_DO:'#B3261E',ATTENTION:'#C77700',ROUTINE:'#5B8FC9',PROPOSED:'#E0A526'};
 const BAYS=[['GH-1','Bay 1 Cold zone','R',5],['GH-2','Bay 2 Temperate canopy','B',8],['GH-3','Bay 3 Indigenous specialty','B',8],['GH-4','Bay 4 Tropical high-wire','G',5]];
-const STATIONS=[];const PERMPLAN=[];const PLANNEDBEDS=[];let ROLL=null;const BEDS=[];BAYS.forEach(b=>{for(let i=1;i<=b[3];i++)BEDS.push({id:`${b[0]}-${b[2]}${String(i).padStart(2,'0')}`,bay:b[0],ok:true})});
+const STATIONS=[];const PERMPLAN=[];const PLANNEDBEDS=[];let ROLL=null;let UNLOCK={ui:false,dispatch:false};let BAYSTAGE={};const BEDS=[];BAYS.forEach(b=>{for(let i=1;i<=b[3];i++)BEDS.push({id:`${b[0]}-${b[2]}${String(i).padStart(2,'0')}`,bay:b[0],ok:true})});
 BEDS.find(b=>b.id=='GH-3-B08').ok=false;
 const d=o=>{const x=new Date();x.setDate(x.getDate()+o);return x.toISOString().slice(0,10)};
 const C=[['ASP-GH-2027-W01','Asparagus','GH-1-R01','GROWING',-240,730,730],['SP-GH-2027-W01','Sweet Potatoes','GH-1-R02','GROWING',-120,100,120],['CAR-GH-2027-W01','Carrots','GH-1-R04','GROWING',-35,65,80],['BRO-GH-2027-W01','Broccoli','GH-1-R05','PRE_PLANTING',5,60,80],
@@ -247,7 +247,7 @@ const BED_READY={};   /* cohorts whose bed this manager verified ready this sess
 const isPropagationAct=a=>/^act-propagation/i.test(String(a.name||''))||/propagation\s*&\s*nursery/i.test(String(a.group||''))||/^propagation$/i.test(String(a.phase||''));
 async function load(){let r;try{r=await api('load')}catch(e){if(S.net!='offline')throw e;S.net='wait';try{drawTop()}catch(x){}r=await api('load')}   /* one automatic retry: the first call after idle is an Apps Script cold start */
 BAYS.length=BEDS.length=STATIONS.length=C.length=P.length=0;S.tasks.length=0;
-ACTS.length=0;ACTS.push(...(r.activities||[]).filter(a=>!isPropagationAct(a)));   /* propagation/nursery runs outside the bed boards */if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);PERMPLAN.length=0;PERMPLAN.push(...(r.permPlan||[]));PLANNEDBEDS.length=0;PLANNEDBEDS.push(...(r.plannedBeds||[]));ROLL=r.bayRollup||null;/* Packing-house stations are not growing beds: remove them from the board (matched on Bed_Infrastructure_Type). */{const PACK=/^(Packing Station|Packhouse)/i,packBays=new Set();for(let i=BEDS.length-1;i>=0;i--)if(PACK.test(String(BEDS[i].type||''))){packBays.add(BEDS[i].bay);BEDS.splice(i,1)}const withBeds=new Set(BEDS.map(x=>x.bay));for(let i=BAYS.length-1;i>=0;i--)if(packBays.has(BAYS[i].id)&&!withBeds.has(BAYS[i].id))BAYS.splice(i,1)}STATIONS.push(...(r.stations||[]));C.push(...r.cohorts);C.forEach(c=>{if(BED_READY[c.id])c.ver=true});P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i,recv:Date.now()})));
+ACTS.length=0;ACTS.push(...(r.activities||[]).filter(a=>!isPropagationAct(a)));   /* propagation/nursery runs outside the bed boards */if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);PERMPLAN.length=0;PERMPLAN.push(...(r.permPlan||[]));PLANNEDBEDS.length=0;PLANNEDBEDS.push(...(r.plannedBeds||[]));ROLL=r.bayRollup||null;UNLOCK=r.ghUnlock||UNLOCK;BAYSTAGE=r.bayStages||BAYSTAGE;/* Packing-house stations are not growing beds: remove them from the board (matched on Bed_Infrastructure_Type). */{const PACK=/^(Packing Station|Packhouse)/i,packBays=new Set();for(let i=BEDS.length-1;i>=0;i--)if(PACK.test(String(BEDS[i].type||''))){packBays.add(BEDS[i].bay);BEDS.splice(i,1)}const withBeds=new Set(BEDS.map(x=>x.bay));for(let i=BAYS.length-1;i>=0;i--)if(packBays.has(BAYS[i].id)&&!withBeds.has(BAYS[i].id))BAYS.splice(i,1)}STATIONS.push(...(r.stations||[]));C.push(...r.cohorts);C.forEach(c=>{if(BED_READY[c.id])c.ver=true});P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i,recv:Date.now()})));
 if(r.workers&&r.workers.length){WORKERS.length=0;WORKERS.push(...r.workers)}
 HIST.length=0;HIST.push(...(r.history||[]));Object.keys(DONE).forEach(k=>delete DONE[k]);Object.assign(DONE,r.done||{});RECENT.length=0;RECENT.push(...(r.review||[]).filter(x=>x.end).sort((x,y)=>y.end-x.end).map(x=>({bed:x.bed,act:x.act,w:x.worker,at:x.end})));OVLOG.length=0;OVLOG.push(...(r.ovLog||[]));Object.keys(OVR).forEach(k=>delete OVR[k]);Object.assign(OVR,r.ovr||{});Object.keys(GATES).forEach(k=>delete GATES[k]);(r.gates||[]).forEach(g=>{GATES[g.bed]=g});window.REVIEW=Array.isArray(r.review)?r.review:[];window.REVIEW_OK=Array.isArray(r.review);S.upd=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 /* ---- Background auto-refresh: the board is a pull snapshot (FIELD_LIVE_SESSION etc. are only re-read on login, a write action, or Refresh), so a worker finishing a task on their own phone never pushes to an open manager tab on its own. This polls quietly and re-renders, without disturbing anything the manager is actively doing. ---- */
@@ -389,9 +389,13 @@ function bedRange(letter,nums){
   const contiguous=nums.every((n,i)=>i===0||n===nums[i-1]+1);
   return contiguous&&nums.length>1?pad(nums[0])+'–'+pad(nums[nums.length-1]):nums.map(pad).join(', ');
 }
+/* Lifecycle for staged bays (GH-6). The manager moves the bay one stage at a time; ACTIVE opens it for operational use. */
+const LIFE=['PLANNED','UNDER_CONSTRUCTION','INSTALLED','COMMISSIONED','ACTIVE'];
+function stageLabel(x){const s=BAYSTAGE[x.id]||'PLANNED';return s==='PLANNED'?'PLANNED · Not commissioned':s.replace(/_/g,' ')}
+function stageControl(x){const cur=BAYSTAGE[x.id]||'PLANNED';return `<div class="row" style="margin:8px 0;gap:6px;align-items:center;flex-wrap:wrap"><span class="mu">Lifecycle</span><select id="stg-${esc(x.id)}" aria-label="Lifecycle stage for ${esc(x.id)}">${LIFE.map(s=>`<option ${s===cur?'selected':''}>${s}</option>`).join('')}</select><button class="btn" data-a="setstage" data-bay="${esc(x.id)}">Set stage</button></div>`}
 function areaText(x){
   const r=ROLL&&ROLL.bays?ROLL.bays.find(b=>b.bay===x.id):null;
-  if(x.status==='PLANNED'&&r)return r.plannedSqFt.toLocaleString('en-US')+' sq ft provisional (pending CAD sign-off) · '+r.sqFt.toLocaleString('en-US')+' sq ft active growing area';
+  if(x.status==='PLANNED'&&r&&BAYSTAGE[x.id]!=='ACTIVE')return r.plannedSqFt.toLocaleString('en-US')+' sq ft provisional (pending CAD sign-off) · '+r.sqFt.toLocaleString('en-US')+' sq ft active growing area';
   return x.sq.toLocaleString('en-US')+' sq ft';
 }
 function planView(x){
@@ -438,7 +442,7 @@ function bedList(x){
   const cell=b=>{const st=state(b.id),c=cohortOf(b.id),sc=c?STAGE[c.stage]:INF_SC(st),
     lab=c?c.crop:({PROPOSED:'Proposed',UNVERIFIED:'Not verified',EXCEPTION:'Exception'}[st]||'Available'),
     dim=b.len&&b.wid?b.wid+' × '+b.len+' ft':x.bed;
-    return `<div class="inf-bed${S.sel===b.id?' sel':''}" style="--sc:${sc}" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="Open bed ${esc(b.id)}, ${esc(lab)}" title="${esc(b.id)} · ${esc(dim)} · ${esc(lab)} · click to open"><b>${esc(b.id.replace(/^GH-\d-/,''))}</b><span>${esc(lab)}</span>${permIds.includes(b.id)?'<em>perm</em>':''}</div>`};
+    return `<div class="inf-bed${S.sel===b.id?' sel':''}" style="--sc:${sc}" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="Open bed ${esc(b.id)}, ${esc(lab)}" title="${esc(b.id)} · ${esc(dim)} · ${esc(lab)}${b.preCommissioning?' · pre-comm (not commissioned)':''} · click to open"><b>${esc(b.id.replace(/^GH-\d-/,''))}</b><span>${esc(lab)}</span>${permIds.includes(b.id)?'<em>perm</em>':''}</div>`};
   return `<div class="inf-beds">${bs.map(cell).join('')}</div>`}
 function stationItems(){
   const rt=s=>{const m=/S0\d/.exec(s||'');return m&&INFRA.route[m[0]]?INFRA.route[m[0]]:''};
@@ -459,12 +463,12 @@ function infraHtml(){
   const legend=`<div class="inf-legend"><b>Bed status:</b>${[['Growing / occupied','#8FBF8A'],['Harvest ready','#2E7D32'],['Pre-planting','#D8CFAE'],['Proposed',INF_SC('PROPOSED')],['Available',INF_SC('AVAILABLE')],['Not verified',INF_SC('UNVERIFIED')],['Post-harvest',INF_SC('POST_HARVEST')],['Exception',INF_SC('EXCEPTION')]].map(([l,c])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>`;
   const lanes=t=>{const i=t.indexOf(': '),lb=i>0?t.slice(0,i):'',rest=i>0?t.slice(i+2):t;return `<div class="inf-lanes">${lb?`<span class="lb">${esc(lb)}</span>`:''}${rest.split(', ').map(v=>`<span class="tg">${v.split(' / ').map(n=>cropLink(n,CROPLINK[n.trim().toLowerCase()])).join(' / ')}</span>`).join('')}</div>`};
   const perm=x=>x.perm.length?`<div class="inf-permrow"><b>Permanent:</b>${x.perm.map(p=>{const q=p.split(' · ');const tx=(q.slice(2).join(' · ')||q[1]||'').split(' + '),cd=(q[1]||'').match(/[A-Z0-9]+-GH/g)||[];return `<span class="inf-chip"><b>${esc(q[0].replace(/^GH-\d-/,''))}</b> ${cropLink(tx[0],cd[0])}${tx.length>1?' + '+esc(tx.slice(1).join(' + ')):''}</span>`}).join('')}</div>`:'<div class="inf-none">All beds are rotational.</div>';
-  const bay=x=>{const u=inUse(x.id),pc=x.beds?Math.round(u/x.beds*100):0,zn=x.name.split(' · '),no=x.id.replace(/^GH-/,''),vx=Object.assign({},x,planView(x)||{});
+  const bay=x=>{const u=inUse(x.id),pc=x.beds?Math.round(u/x.beds*100):0,zn=x.name.split(' · '),no=x.id.replace(/^GH-/,''),vx=Object.assign({},x,planView(x)||{}),opened=!x.planFromData||UNLOCK.ui||BAYSTAGE[x.id]==='ACTIVE',stageCtl=x.planFromData?stageControl(x):'';
     return `<section class="inf-bay" style="--bc:${INF_BC[x.id]||'var(--ac)'}" aria-label="${esc(x.name)}">
-    <div class="inf-h"><div class="inf-no" aria-hidden="true">${esc(no)}</div><div class="inf-ttl"><b>${esc(zn[1]||x.name)}</b><span>Bay ${esc(no)} · ${esc(x.type)}</span>${x.status?' <span class="inf-chip planned">'+esc(x.status==='PLANNED'?'PLANNED · Not commissioned':x.status)+'</span>':''}</div><div class="inf-use"><b>${u}<small style="font-weight:600;color:var(--mu)"> / ${x.beds}</small></b>${x.planFromData?'active':'in use'}</div></div>
-    <div class="inf-bar" role="img" aria-label="${u} of ${x.beds} beds in use"><i style="width:${pc}%"></i></div>
+    <div class="inf-h"><div class="inf-no" aria-hidden="true">${esc(no)}</div><div class="inf-ttl"><b>${esc(zn[1]||x.name)}</b><span>Bay ${esc(no)} · ${esc(x.type)}</span>${x.status?' <span class="inf-chip planned">'+esc(x.planFromData?stageLabel(x):x.status)+'</span>':''}${x.planFromData&&UNLOCK.ui&&BAYSTAGE[x.id]!=='ACTIVE'?' <span class="inf-chip planned">Pre-comm · non-blocking</span>':''}</div><div class="inf-use"><b>${u}<small style="font-weight:600;color:var(--mu)"> / ${x.beds}</small></b>${opened?'in use':'active'}</div></div>
+    ${stageCtl}<div class="inf-bar" role="img" aria-label="${u} of ${x.beds} beds in use"><i style="width:${pc}%"></i></div>
     <dl class="inf-spec"><dt>Climate</dt><dd>${esc(x.climate)}</dd><dt>Beds</dt><dd>${x.beds} beds · ${esc(x.bed)}</dd><dt>Area</dt><dd>${areaText(x)}</dd><dt>Aisle</dt><dd>${esc(x.walk)}</dd><dt>Planting method</dt><dd>${pmRow(x)}</dd></dl>
-    ${lanes(vx.lanes)}${x.planFromData?plannedTiles(x):bedList(x)}${perm(vx)}${(vx.roles||[]).length?'<div class="inf-note">'+vx.roles.map(esc).join('<br>')+'</div>':''}</section>`};
+    ${lanes(vx.lanes)}${opened?bedList(x):plannedTiles(x)}${perm(vx)}${(vx.roles||[]).length?'<div class="inf-note">'+vx.roles.map(esc).join('<br>')+'</div>':''}</section>`};
   const sv=INFRA.service,b5=INFRA.bay5,g=INFRA.guard.split(': ');
   return `<div class="inf-wrap">
     <div class="inf-top">${top}</div>
@@ -1121,6 +1125,7 @@ case'done':if(flow(b).left){toast('Complete or override the required steps first
 case'turn':if(flow(b).left){toast('Complete or override the required steps first');return}await api('verifyTurnover',{bed:b});C.splice(C.indexOf(c),1);delete DONE[b];toast(b+' released as available');break;
 case'term':{const r=prompt('Reason for terminating this cohort?');if(r){await api('terminate',{cohort:c.id,reason:r});c.stage='TERMINATED';toast('Cohort terminated')}break}
 case'move':{const free=BEDS.filter(x=>x.ok&&!cohortOf(x.id)).map(x=>x.id),n=prompt('Move to which bed?\n'+free.join(', '));if(n&&free.includes(n)){await api('moveCohort',{cohort:c.id,to:n});c.bed=n;S.sel=n;toast('Moved to '+n)}else if(n)toast('Pick an available bed')}break;
+case'setstage':await api('setBayStage',{bay:D.bay,stage:el('stg-'+D.bay).value});toast('Stage set');await load();break;
 case'verifybed':await api('verifyBed',{bed:b});BEDS.find(x=>x.id==b).ok=true;toast('Bed verified');break;
 case'dispatch':{const base=[...S.crew],jobs=S.picked.map(q=>({act:q.act,ws:q.crew||base}));if(!jobs.length){toast('Select at least one activity');return}if(jobs.some(j=>!j.ws.length)){toast('Select workers for every activity');return}
 const date=d(S.when),beds=[b,...[...S.extra].filter(x=>x!=b)],skipped=[];let n=0;

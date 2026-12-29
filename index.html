@@ -328,7 +328,7 @@ function dailySummaryPopup(){const{active,assigned}=dailySummaryRows(),nm=id=>{c
 const line=t=>`<div class="mu">${esc(t.bed)} &middot; ${esc(actLabelId(t.act))} &middot; ${esc(nm(t.w))}</div>`;
 let body;
 if(!active.length&&!assigned.length)body='<p class="mu">No active sessions and no activities assigned but not yet started.</p>';
-else body=`<p style="margin:0 0 4px"><b>Active sessions (${active.length})</b></p><div style="max-height:160px;overflow:auto;margin-bottom:10px">${active.length?active.map(line).join(''):'<p class="mu">None.</p>'}</div>`
+else body=`<p style="margin:0 0 4px"><b>Active sessions (${active.length})</b></p><div style="max-height:160px;overflow:auto;margin-bottom:10px">${active.length?dsGroup(active).map(g=>`<div class="mu">${esc(g.bed)} &middot; ${esc(actLabelId(g.act))} &middot; ${esc(dsNames(g.workers))}${g.date?' &middot; '+esc(g.date):''}</div>`).join(''):'<p class="mu">None.</p>'}</div>`
   +`<p style="margin:0 0 4px"><b>Assigned, not yet started (${assigned.length})</b></p><div style="max-height:160px;overflow:auto">${assigned.length?dsGroup(assigned).map(g=>`<div class="mu">${esc(g.bed)} &middot; ${esc(actLabelId(g.act))} &middot; ${esc(dsNames(g.workers))}</div>`).join(''):'<p class="mu">None.</p>'}</div>`;
 let dl=el('dsum-pop');
 if(!dl){dl=document.createElement('dialog');dl.id='dsum-pop';dl.style.cssText='width:min(460px,92vw);max-height:80vh;overflow:auto;border:1px solid #8886;border-radius:12px;padding:20px;background:Canvas;color:CanvasText';document.body.appendChild(dl)}

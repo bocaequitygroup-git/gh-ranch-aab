@@ -2112,11 +2112,20 @@ function filterBar(all){
     <span class="rb-seg">${pre('x',ico('cal')+' Any date',!MR.dFrom&&!MR.dTo)}${pre(0,'Today',MR.dFrom===iso(0)&&MR.dTo===iso(0))}${pre(7,'7d',MR.dFrom===iso(-7)&&!MR.dTo)}${pre(30,'30d',MR.dFrom===iso(-30)&&!MR.dTo)}
     <label class="mu" style="margin-left:6px">From <input type="date" class="rb-in" style="min-width:0;padding:4px 6px" value="${esc(MR.dFrom)}" data-mr="df"></label>
     <label class="mu">To <input type="date" class="rb-in" style="min-width:0;padding:4px 6px" value="${esc(MR.dTo)}" data-mr="dt"></label></span></div></div>`}
-function bulk(v){const rows=v.f.filter(r=>(r.tab==='required'&&r.can)||(r.tab==='single'&&r.pending));if(!rows.length)return'';
-  const ids=rows.map(r=>r.key),n=ids.filter(i=>MR.sel.has(i)).length;
-  return`<div class="rb-bulk"><span class="mu">${rows.length} waiting for verification \u00b7 ${n} selected</span><button class="rb-mini" data-mr="all">Select this page</button><button class="rb-mini" data-mr="clear">Clear</button>
-    <button class="rbs-go" style="padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer" data-mr="apply" ${n&&!MR.busy?'':'disabled'}>Verify selected${n?' ('+n+')':''}</button>
-    <button class="rbs-close" style="padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer" data-mr="applyall" ${MR.busy?'disabled':''}>Verify all (${rows.length})</button></div>`}
+/* What "Verify all" covers in the filtered list (every page): unchecked finished portions, then work that is ready to verify.
+ * A shared activity verifies on the server once its last portion is checked; one with a worker still going only gets its portions checked. */
+function allTargets(rows){const check=[],verify=[],acts=new Set();let waiting=0;
+  rows.forEach(r=>{if(!r.pending)return;
+    if(r.group){const ids=awaiting(r).map(p=>p.id);if(ids.length){check.push(...ids);acts.add(r.key);if(r.nOpen)waiting++}else if(r.ready){verify.push(...r.pendIds);acts.add(r.key)}}
+    else if(r.tab==='required'){if(r.can){verify.push(...r.pendIds);acts.add(r.key)}}
+    else if(r.item){verify.push(r.item.id);acts.add(r.key)}});
+  return{check,verify,n:acts.size,waiting}}
+function bulk(v){if(MR.tab==='history')return'';
+  const rows=v.f.filter(r=>(r.tab==='required'&&r.can)||(r.tab==='single'&&r.pending)),all=allTargets(v.f);if(!rows.length&&!all.n)return'';
+  const n=rows.filter(r=>MR.sel.has(r.key)).length;
+  return`<div class="rb-bulk"><span class="mu">${all.n} waiting for you${rows.length?' \u00b7 '+n+' selected':''}</span>${rows.length?`<button class="rb-mini" data-mr="all">Select this page</button><button class="rb-mini" data-mr="clear">Clear</button>
+    <button class="rbs-close" style="padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer" data-mr="apply" ${n&&!MR.busy?'':'disabled'}>Verify selected${n?' ('+n+')':''}</button>`:''}
+    ${all.n?`<button class="rbs-go" style="padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer" data-mr="everything" ${MR.busy?'disabled':''}>Verify all (${all.n})</button>`:''}</div>`}
 function pager(v){if(v.f.length<=PAGE)return`<div class="rb-pager"><span>${v.f.length} item${v.f.length===1?'':'s'}</span></div>`;
   const a=v.p*PAGE+1,b=Math.min(v.f.length,(v.p+1)*PAGE);
   return`<div class="rb-pager"><span>${a}\u2013${b} of ${v.f.length}</span><button class="rb-mini" data-mr="pg" data-d="-1" ${v.p?'':'disabled'}>\u2039 Prev</button><span>Page ${v.p+1} of ${v.pages}</span><button class="rb-mini" data-mr="pg" data-d="1" ${v.p<v.pages-1?'':'disabled'}>Next \u203A</button></div>`}
@@ -2182,9 +2191,16 @@ mrbox.addEventListener('click',async e=>{const t=e.target.closest('[data-mr]');i
     await run(async()=>{await api('verifyWork',{ids:r.pendIds});MR.focus='';return'Verified.'},'Verifying\u2026');return}
   if(a==='verone'){const r=findRow(k);if(!r||!r.item)return;
     await run(async()=>{await api('verifyWork',{ids:[r.item.id]});MR.sel.delete(k);MR.focus='';return'Verified.'},'Verifying\u2026');return}
-  if(a==='apply'||a==='applyall'){const ids=selectedIds(a==='applyall');if(!ids.length){MR.msg='Select the work to verify first';draw();return}
-    if(a==='applyall'&&!confirm('Verify all '+ids.length+' item'+(ids.length>1?'s':'')+'? Your name is recorded on each one.'))return;
+  if(a==='apply'){const ids=selectedIds(false);if(!ids.length){MR.msg='Select the work to verify first';draw();return}
     await run(async()=>{const j=await api('verifyWork',{ids}),sk=j.skipped||[];MR.sel.clear();return'Verified '+j.verified+'.'+(sk.length?' Skipped '+sk.length+': '+sk.map(x=>x.reason).join(' '):'')},'Verifying '+ids.length+'\u2026');return}
+  if(a==='everything'){const x=allTargets(view(MR.tab,tabRows()).f);if(!x.n)return;
+    if(!confirm('Verify all '+x.n+' activit'+(x.n>1?'ies':'y')+' in this list?'+(x.check.length?'\n\n'+x.check.length+' worker portion'+(x.check.length>1?'s':'')+' will be marked checked by you.':'')+(x.waiting?'\n'+x.waiting+' shared activit'+(x.waiting>1?'ies have':'y has')+' someone still working and will not be verified yet.':'')+'\n\nYour name is recorded on each one.'))return;
+    await run(async()=>{const bad=[];
+      /* the server takes at most 100 per request */
+      for(const[action,ids]of[['checkPortion',x.check],['verifyWork',x.verify]])for(let i=0;i<ids.length;i+=100){
+        try{const j=await api(action,{ids:ids.slice(i,i+100)});(j.skipped||[]).forEach(z=>bad.push(z.reason))}catch(e){bad.push(e.message||String(e))}}
+      MR.sel.clear();MR.pc={};MR.focus='';
+      return bad.length?'Finished with problems: '+[...new Set(bad)].join(' '):'Done. '+(x.waiting?'Portions checked; activities with someone still working stay open.':'Everything in the list was verified.')},'Verifying all\u2026');return}
 });
 mrbox.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&e.target.matches('.rbs-req.pick')){e.preventDefault();e.target.click()}});
 mrbox.addEventListener('input',e=>{const t=e.target;if(t.dataset.mr!=='q')return;const pos=t.selectionStart;MR.q=t.value;MR.page={};draw();const s=document.getElementById('mr-q');if(s){s.focus();try{s.setSelectionRange(pos,pos)}catch(x){}}});

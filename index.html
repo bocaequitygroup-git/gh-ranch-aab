@@ -486,7 +486,7 @@ function infraHtml(){
   </div>`;
 }
 function drawMap(){const inf=S.board==='infra';el('infra').style.display=inf?'':'none';el('infra').innerHTML=inf?infraHtml():'';el('svg').style.display=inf?'none':'';['tb','vw','lg2','dailysum'].forEach(i=>{const x=el(i);if(x)x.style.display=inf?'none':''});if(!inf){const ds=el('dailysum');if(ds)ds.innerHTML=dailySummaryHtml()}if(inf)return;let y=14,h='';BAYS.forEach(b=>{h+=`<text x="12" y="${y+8}" font-size="13" font-weight="600" fill="var(--tx)">${b[1]}</text>`;y+=16;
-BEDS.filter(x=>x.bay==b[0]).forEach(bd=>{const st=state(bd.id),c=cohortOf(bd.id),dim=S.filt!='ALL'&&S.filt!=st,tk=tasksOf(bd.id).length,ex=exOf(bd.id).length,sel=S.sel==bd.id,rq=c?flow(bd.id).left:0;
+BEDS.filter(x=>x.bay==b[0]).forEach(bd=>{const st=state(bd.id),c=cohortOf(bd.id),dim=S.filt!='ALL'&&S.filt!=st,tk=tasksOf(bd.id).length,ex=exOf(bd.id).length,sel=S.sel==bd.id,rq=c&&!(c.stage=='PRE_PLANTING'&&c.ver)?flow(bd.id).left:0;   /* no count once the bed is ready to plant: it read as "step 1" */
 const dn=!c&&DONE[bd.id]?(Array.isArray(DONE[bd.id])?DONE[bd.id].length:Object.keys(DONE[bd.id]).length):0;   /* no cohort yet, but some steps are done: blue, same as the Infrastructure view */
 const lab=c?c.crop:propOf(bd.id).length?'Proposed: '+propOf(bd.id).map(p=>p.crop||p.id).join(', '):st=='UNVERIFIED'?'Not verified':dn?'Available · '+dn+' step'+(dn>1?'s':'')+' done':'Available';
 h+=`<g class="bed" tabindex="0" role="button" data-b="${bd.id}" opacity="${dim?.25:1}" aria-label="${bd.id} ${esc(lab)}"><rect x="12" y="${y}" width="756" height="26" rx="5" fill="${dn?'#EAF2FB':fill(bd.id)}" stroke="${sel?'var(--tx)':st=='PROPOSED'?'#C77700':dn?'#2F6FB0':st=='UNVERIFIED'?'#889':'var(--ln)'}" stroke-width="${sel?2.5:1}" ${st=='PROPOSED'||st=='UNVERIFIED'||dn?'stroke-dasharray="5 3"':''}/>
@@ -797,8 +797,8 @@ if(s=='PRE_PLANTING'){
  if(plantDone(b,c)){const p=plantPend(b)[0];
   if(p)return R('#C77700','Verify planting',esc(p.worker)+' finished '+esc(actLabelId(p.act))+'. Verifying it records the planting date and starts the crop growing.',{short:'Verify planting',btn:'pone',arg:p.id,lbl:plantLbl(p)});
   return R('#889','Planting awaiting verification','Press Refresh. The planting date is recorded once the planting activity is verified.');}
- if(left>0)return R('#B3261E',left+' planting step'+(left>1?'s':'')+' open','Assign it to a worker (or override it with a reason). Once it is done, verify it to record the planting date.',{short:'Assign planting step',tab:'Activity',lbl:'Assign planting step'});
- return R('#C77700','Assign planting','Assign the planting activity. The planting date is recorded when you verify it.',{short:'Assign planting',tab:'Activity',lbl:'Assign planting step'});}
+ if(left>0)return R('#B3261E','Ready to Plant','Assign it to a worker (or override it with a reason). Once it is done, verify it to record the planting date.',{short:'Ready to Plant',tab:'Activity',lbl:'Assign planting step'});
+ return R('#C77700','Ready to Plant','Assign the planting activity. The planting date is recorded when you verify it.',{short:'Ready to Plant',tab:'Activity',lbl:'Assign planting step'});}
 if(s=='GROWING'){const due=c.hs&&d(0)>=c.hs,dn=c.dob?Math.max(0,Math.round((new Date(d(0))-new Date(c.dob))/864e5)):null;
  return R(due?'#C77700':'#5B8FC9',due?'Verify harvest maturity':'Growing'+(dn!=null?': day '+dn:''),due?'Earliest harvest date ('+c.hs+') has arrived. Check the crop, then verify it mature.':'Nothing due yet. Earliest harvest is '+(c.hs||dBlank)+'. You can verify maturity early with a written reason.',{short:due?'Verify harvest maturity':'Growing, harvest '+(c.hs||''),btn:'ready',lbl:'Verify harvest maturity',sec:!due});}
 if(s=='HARVEST_READY'){if(left>0)return R('#B3261E','Harvest: '+steps(left)+' open','Assign the harvest tasks, then mark the harvest complete.',{short:'Assign harvest tasks',tab:'Activity',lbl:'Assign open steps'});

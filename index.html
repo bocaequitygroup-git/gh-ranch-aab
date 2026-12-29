@@ -441,8 +441,9 @@ function bedList(x){
   const permIds=x.perm.map(p=>p.split(' · ')[0]);
   const cell=b=>{const st=state(b.id),c=cohortOf(b.id),sc=c?STAGE[c.stage]:INF_SC(st),
     lab=c?c.crop:({PROPOSED:'Proposed',UNVERIFIED:'Not verified',EXCEPTION:'Exception'}[st]||'Available'),
-    dim=b.len&&b.wid?b.wid+' × '+b.len+' ft':x.bed;
-    return `<div class="inf-bed${S.sel===b.id?' sel':''}" style="--sc:${sc}" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="Open bed ${esc(b.id)}, ${esc(lab)}" title="${esc(b.id)} · ${esc(dim)} · ${esc(lab)}${b.preCommissioning?' · pre-comm (not commissioned)':''}${HOLDS[b.id]?' · ON HOLD':''} · click to open"><b>${esc(b.id.replace(/^GH-\d-/,''))}</b><span>${esc(lab)}</span>${permIds.includes(b.id)?'<em>perm</em>':''}${HOLDS[b.id]?'<em style="background:#B3261E;color:#fff">HOLD</em>':''}</div>`};
+    dim=b.len&&b.wid?b.wid+' × '+b.len+' ft':x.bed,
+    dn=!c&&DONE[b.id]?(Array.isArray(DONE[b.id])?DONE[b.id].length:Object.keys(DONE[b.id]).length):0;
+    return `<div class="inf-bed${S.sel===b.id?' sel':''}" style="--sc:${dn?'#2F6FB0':sc};${dn?'background:#EAF2FB;border-style:dashed;':''}" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="Open bed ${esc(b.id)}, ${esc(lab)}" title="${esc(b.id)} · ${esc(dim)} · ${esc(lab)}${b.preCommissioning?' · pre-comm (not commissioned)':''}${HOLDS[b.id]?' · ON HOLD':''} · click to open"><b>${esc(b.id.replace(/^GH-\d-/,''))}</b><span>${esc(lab)}${dn?' · '+dn+' step'+(dn>1?'s':'')+' done':''}</span>${permIds.includes(b.id)?'<em>perm</em>':''}${HOLDS[b.id]?'<em style="background:#B3261E;color:#fff">HOLD</em>':''}</div>`};
   return `<div class="inf-beds">${bs.map(cell).join('')}</div>`}
 function stationItems(){
   const rt=s=>{const m=/S0\d/.exec(s||'');return m&&INFRA.route[m[0]]?INFRA.route[m[0]]:''};

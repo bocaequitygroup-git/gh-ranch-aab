@@ -295,6 +295,9 @@ setInterval(()=>{document.querySelectorAll('[data-live]').forEach(el=>{const t=S
 const dsLive=t=>['ACTIVE','IN_PROGRESS','PAUSED'].includes(String(t.st).toUpperCase())||!!t.pr;
 const dsAssigned=t=>String(t.st).toUpperCase()==='ASSIGNED'&&!dsLive(t);
 function dailySummaryRows(){const open=S.tasks.filter(t=>t.st!=='DONE');return{active:open.filter(dsLive),assigned:open.filter(dsAssigned)}}
+/* Assigned tasks grouped by bed + activity + date: one line per activity, listing every worker on it. */
+function dsGroup(list){const m=new Map();list.forEach(t=>{const k=t.bed+'||'+t.act+'||'+(t.date||'');if(!m.has(k))m.set(k,{bed:t.bed,act:t.act,date:t.date,workers:[]});const g=m.get(k);if(!g.workers.includes(t.w))g.workers.push(t.w)});return [...m.values()]}
+function dsNames(ids){return ids.map(id=>{const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id}).join(', ')}
 /* One active session per block: activity, then bed / worker / date, then time and budget. Status sits at the right end, in orange. */
 function activeRowHtml(t){
   const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(t.w).toLowerCase()),who=w?w.name:t.w;
@@ -319,14 +322,14 @@ function dailySummaryHtml(){if(S.needLogin||!S.user)return'';const{active,assign
 const row=t=>`<div class="mu" style="padding:2px 0">${esc(t.bed)} &middot; ${esc(actLabelId(t.act))} &middot; ${esc(nm(t.w))}${t.date?' &middot; '+esc(t.date):''}${t.pr?' &middot; paused':''}</div>${dsLive(t)?liveBudgetHtml(t):''}`;
 return `<div class="card" style="margin-bottom:8px"><div class="row sp"><b>Today's activity</b><span class="mu">${active.length} active &middot; ${assigned.length} assigned, not started</span></div>
 ${active.length?`<details data-sum="act" ${sumOpen.act?'open':''}><summary style="cursor:pointer;font-weight:700;color:#2E7D32">Active sessions (${active.length})</summary>${active.map(activeRowHtml).join('')}</details>`:'<div class="mu">No active sessions right now.</div>'}
-${assigned.length?`<details data-sum="asg" ${sumOpen.asg?'open':''}><summary style="cursor:pointer;font-weight:700;color:#C77700">Assigned, not yet started (${assigned.length})</summary>${assigned.map(row).join('')}</details>`:'<div class="mu">Nothing assigned and waiting to start.</div>'}</div>`}
+${assigned.length?`<details data-sum="asg" ${sumOpen.asg?'open':''}><summary style="cursor:pointer;font-weight:700;color:#C77700">Assigned, not yet started (${assigned.length})</summary>${dsGroup(assigned).map(g=>`<div class="mu" style="padding:2px 0">${esc(g.bed)} &middot; ${esc(actLabelId(g.act))} &middot; ${esc(dsNames(g.workers))}${g.date?' &middot; '+esc(g.date):''}</div>`).join('')}</details>`:'<div class="mu">Nothing assigned and waiting to start.</div>'}</div>`}
 /* First-login popup: same two lists, OK to close. Shown once right after a manager signs in. */
 function dailySummaryPopup(){const{active,assigned}=dailySummaryRows(),nm=id=>{const w=WORKERS.find(x=>String(x.id).toLowerCase()==String(id).toLowerCase());return w?w.name:id};
 const line=t=>`<div class="mu">${esc(t.bed)} &middot; ${esc(actLabelId(t.act))} &middot; ${esc(nm(t.w))}</div>`;
 let body;
 if(!active.length&&!assigned.length)body='<p class="mu">No active sessions and no activities assigned but not yet started.</p>';
 else body=`<p style="margin:0 0 4px"><b>Active sessions (${active.length})</b></p><div style="max-height:160px;overflow:auto;margin-bottom:10px">${active.length?active.map(line).join(''):'<p class="mu">None.</p>'}</div>`
-  +`<p style="margin:0 0 4px"><b>Assigned, not yet started (${assigned.length})</b></p><div style="max-height:160px;overflow:auto">${assigned.length?assigned.map(line).join(''):'<p class="mu">None.</p>'}</div>`;
+  +`<p style="margin:0 0 4px"><b>Assigned, not yet started (${assigned.length})</b></p><div style="max-height:160px;overflow:auto">${assigned.length?dsGroup(assigned).map(g=>`<div class="mu">${esc(g.bed)} &middot; ${esc(actLabelId(g.act))} &middot; ${esc(dsNames(g.workers))}</div>`).join(''):'<p class="mu">None.</p>'}</div>`;
 let dl=el('dsum-pop');
 if(!dl){dl=document.createElement('dialog');dl.id='dsum-pop';dl.style.cssText='width:min(460px,92vw);max-height:80vh;overflow:auto;border:1px solid #8886;border-radius:12px;padding:20px;background:Canvas;color:CanvasText';document.body.appendChild(dl)}
 dl.innerHTML=`<h4 style="margin:0 0 10px">Today's board</h4>${body}<div style="text-align:right;margin-top:12px"><button type="button" id="dsum-ok">OK</button></div>`;
@@ -807,8 +810,8 @@ return src.map(r=>{const w=r.done||r.t?'':why(r.a,b);return Object.assign(r,{why
 function nxPanel(b){const rows=nxSteps(b);if(!rows.length)return'';const tg=(x,c)=>`<span class="tag" style="background:${c}">${x}</span>`;
 const li=rows.map(r=>{const st=r.done?tg(r.ovr?'overridden':'done','#2e7d32'):r.t?tg(esc(String(r.t.st).toLowerCase())+': '+esc(r.t.w),'#5B8FC9'):r.can?tg('to assign','#C77700'):tg('waiting','#889')+' <span class="mu">'+esc(r.why)+'</span>';
 return `<div class="row sp" style="padding:4px 0;border-bottom:1px solid var(--ln)"><span>${r.done?'&#9745;':'&#9744;'} ${esc(actLabelId(r.a.name))}</span><span>${st}</span></div>`}).join('');
-const can=rows.filter(r=>r.can).length,wk=S.nxW||(WORKERS[0]||{}).id,dd=S.nxD||'0';
-const form=can?`<div class="row" style="margin-top:8px"><select id="nxw">${WORKERS.map(w=>`<option value="${esc(w.id)}" ${w.id==wk?'selected':''}>${esc(w.name)} (${S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length} open)</option>`).join('')}</select><select id="nxd"><option value="0" ${dd=='0'?'selected':''}>Today</option><option value="1" ${dd=='1'?'selected':''}>Tomorrow</option></select><button class="btn" data-a="nxassign">Assign ${can} step${can>1?'s':''}</button></div>`:(rows.some(r=>!r.done&&r.t)?'<div class="mu" style="margin-top:6px">All open steps are with workers. Close each task on the Activity tab when it is finished.</div>':'');
+const can=rows.filter(r=>r.can).length,wk=S.nxW||'',dd=S.nxD||'0';
+const form=can?`<div class="row" style="margin-top:8px"><select id="nxw"><option value="" ${wk?'':'selected'} disabled>Select a worker...</option>${WORKERS.map(w=>`<option value="${esc(w.id)}" ${w.id==wk?'selected':''}>${esc(w.name)} (${S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length} open)</option>`).join('')}</select><select id="nxd"><option value="0" ${dd=='0'?'selected':''}>Today</option><option value="1" ${dd=='1'?'selected':''}>Tomorrow</option></select><button class="btn" data-a="nxassign">Assign ${can} step${can>1?'s':''}</button></div>`:(rows.some(r=>!r.done&&r.t)?'<div class="mu" style="margin-top:6px">All open steps are with workers. Close each task on the Activity tab when it is finished.</div>':'');
 return `<div style="margin-top:8px">${li}</div>${form}`}
 function nextCard(b,compact){const n=nextStep(b),ex=exOf(b).length;if(!n.head)return'';
 const go=(a,arg,lbl,cls)=>`<button class="btn ${cls||''}" data-a="${a}" ${arg?'data-i="'+esc(arg)+'"':''}>${esc(lbl)}</button>`;
@@ -893,9 +896,9 @@ function nrHead(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b).
  return `<div class="row sp"><span><span class="mu">Current</span> <b>${c?esc(c.crop)+' &middot; '+esc(c.id):'No crop assigned'}</b></span><span class="row"><span class="mu">Updated ${S.upd||'-'}</span><button class="chip" data-a="refresh">Refresh</button></span></div>`
  +`<div class="row sp" style="margin-top:6px"><h2>Bed ${esc(b)}</h2><span class="row"><button class="btn" data-a="onemany" style="background:#d9791f;border-color:#d9791f;color:#fff">&#128100; One worker to many beds</button><button class="btn o" data-a="close">&#10005;</button></span></div><div class="mu">${esc(bayName(b))} &middot; GREENHOUSE bed</div><div style="font-weight:700;letter-spacing:.03em;margin:2px 0 6px">${lab}</div>`
  +`<div class="tabs">${T.map(t=>`<button class="${S.tab==t[0]?'on':''}" data-t="${t[0]}" ${t[2]?'title="'+t[2]+'"':''}>${t[1]}</button>`).join('')}</div>`}
-function nrAssignBar(b){const gi=gateInfo(b),open=gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).map(r=>r.a.name),sel=S.picked.filter(p=>open.includes(p.act)).length||0,wk=S.nxW||(WORKERS[0]||{}).id,dd=S.nxD||'0';
+function nrAssignBar(b){const gi=gateInfo(b),open=gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).map(r=>r.a.name),sel=S.picked.filter(p=>open.includes(p.act)).length||0,wk=S.nxW||'',dd=S.nxD||'0';
  return (!IS_DEMO&&(S.build||'')<'2026-12-17-portion-verify'?'<div class="wn error" style="font-size:13px"><b>The deployed Code_GH.gs is out of date</b> (build: '+esc(S.build||'none')+'). Post-harvest steps cannot be assigned until you deploy the new version: Deploy &gt; Manage deployments &gt; edit &gt; New version.</div>':'')+(S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b>Assign result:</b> '+esc(S.nxErr)+'</div>':'')+`<div class="card"><div class="row sp"><b>Assign open steps</b><span class="mu">${sel} selected of ${open.length} open</span></div><div class="row" style="margin-top:6px"><button class="chip" data-a="nrall">Select all open</button><button class="chip" data-a="clrp">Clear selection</button><button class="btn" data-a="nrscroll" style="background:#E65100;border-color:#E65100;color:#fff;font-size:14px;font-weight:800;padding:8px 14px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.25)">&#128101; Bulk assign activities</button></div>
- <div class="row" style="margin-top:8px"><select id="nxw">${WORKERS.map(w=>`<option value="${esc(w.id)}" ${w.id==wk?'selected':''}>${esc(w.name)} (${S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length} open)</option>`).join('')}</select><select id="nxd"><option value="0" ${dd=='0'?'selected':''}>Today</option><option value="1" ${dd=='1'?'selected':''}>Tomorrow</option></select><button class="btn" data-a="nrassign" ${open.length?'':'disabled'}>Assign ${sel?sel+' selected':'open'} step${(sel||open.length)>1?'s':''}</button></div></div>`}
+ <div class="row" style="margin-top:8px"><select id="nxw"><option value="" ${wk?'':'selected'} disabled>Select a worker...</option>${WORKERS.map(w=>`<option value="${esc(w.id)}" ${w.id==wk?'selected':''}>${esc(w.name)} (${S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length} open)</option>`).join('')}</select><select id="nxd"><option value="0" ${dd=='0'?'selected':''}>Today</option><option value="1" ${dd=='1'?'selected':''}>Tomorrow</option></select><button class="btn" data-a="nrassign" ${open.length?'':'disabled'}>Assign ${sel?sel+' selected':'open'} step${(sel||open.length)>1?'s':''}</button></div></div>`}
 function nrSteps(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],tg=(x,col)=>`<span class="tag" style="background:${col};color:#fff">${x}</span>`;
  const rows=g.rows.filter(r=>r.counted||r.done||r.t);
  const li=rows.map((r,i)=>{const a=r.a,w=r.done||r.t?'':why(a,b),can=!r.done&&!r.t&&!w,on=S.picked.some(p=>p.act==a.name);
@@ -1120,7 +1123,7 @@ case'pwk':{const q=S.picked[+D.i];q.crew=q.crew.includes(D.w)?q.crew.filter(x=>x
 case'ovrow':{const act=D.i,rs=prompt('Override "'+act+'" on '+b+'. This counts the step as complete and is logged with your name.\n\nWritten reason (required):');if(!rs||!rs.trim())break;await api('override',{bed:b,act,reason:rs.trim()});(DONE[b]=DONE[b]||[]).push(act);(OVR[b]=OVR[b]||{})[act]={by:(S.user&&S.user.name)||'you',reason:rs.trim()};toast('Override logged');break}
 case'nrall':{const gi=gateInfo(b);gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).forEach(r=>{if(!S.picked.some(p=>p.act==r.a.name))S.picked.push({act:r.a.name,crew:null})});break}
 case'nrscroll':amOpen(b);return
-case'nrassign':{const w=(el('nxw')||{}).value,dt=d(+((el('nxd')||{}).value||0)),gi=gateInfo(b),open=gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).map(r=>r.a),sel=open.filter(a=>S.picked.some(p=>p.act==a.name)),todo=sel.length?sel:open;S.nxW=w;S.nxD=String(+((el('nxd')||{}).value||0));if(!w){toast('Choose a worker');return}if(!todo.length){toast('Nothing left to assign right now');return}let n=0;const bad=[];for(const a of todo){try{const k={i:S.tasks.length,bed:b,act:a.name,w,date:dt,st:'ASSIGNED'};const x=await api('dispatch',k);k.sid=x.sid;S.tasks.push(k);n++}catch(e){bad.push(a.id+' '+a.name+': '+(e.message||e))}}S.picked=S.picked.filter(p=>!S.tasks.some(t=>t.bed==b&&t.act==p.act&&t.st!='DONE'));const wn=(WORKERS.find(z=>z.id==w)||{}).name||w;if(bad.length){S.nxErr=n+' assigned to '+wn+'; '+bad.length+' failed: '+bad.join(' | ')+(/harvest is marked complete/i.test(bad.join())?'. The deployed Code_GH.gs is out of date: deploy the new version.':'');S.nxErrBed=b}else S.nxErr='';toast(n?('Assigned '+n+' step'+(n>1?'s':'')+' to '+wn):'Nothing was assigned');break}
+case'nrassign':{const gi=gateInfo(b),open=gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).map(r=>r.a),sel=open.filter(a=>S.picked.some(p=>p.act==a.name)),todo=sel.length?sel:open;if(!todo.length){toast('Nothing left to assign right now');return}const pick=await naPick(b,todo);if(!pick)break;const w=pick.w,dt=d(pick.dd);S.nxD=String(pick.dd);let n=0;const bad=[];for(const a of todo){try{const k={i:S.tasks.length,bed:b,act:a.name,w,date:dt,st:'ASSIGNED'};const x=await api('dispatch',k);k.sid=x.sid;S.tasks.push(k);n++}catch(e){bad.push(a.id+' '+a.name+': '+(e.message||e))}}S.picked=S.picked.filter(p=>!S.tasks.some(t=>t.bed==b&&t.act==p.act&&t.st!='DONE'));const wn=(WORKERS.find(z=>z.id==w)||{}).name||w;if(bad.length){S.nxErr=n+' assigned to '+wn+'; '+bad.length+' failed: '+bad.join(' | ')+(/harvest is marked complete/i.test(bad.join())?'. The deployed Code_GH.gs is out of date: deploy the new version.':'');S.nxErrBed=b}else S.nxErr='';toast(n?('Assigned '+n+' step'+(n>1?'s':'')+' to '+wn):'Nothing was assigned');break}
 case'ovchk':S.ovSet.has(D.i)?S.ovSet.delete(D.i):S.ovSet.add(D.i);break;
 case'ovall':{const g=gateInfo(b),f=flow(b);(g?g.rows:f.rows).filter(r=>!r.done).forEach(r=>S.ovSet.add(r.a.name));break}
 case'ovnone':S.ovSet=new Set();break;
@@ -1151,7 +1154,7 @@ for(const bb of beds)for(const j of jobs){const a=ACTS.find(z=>z.name==j.act),wy
 for(const w of j.ws){if(bb!=b&&S.tasks.some(t=>t.bed==bb&&t.act==j.act&&t.w==w&&t.st!='DONE')){skipped.push(bb+': '+j.act+' ('+w+' already has it)');continue}
 const k={i:S.tasks.length,bed:bb,act:j.act,w,date,st:'ASSIGNED'};try{const r=await api('dispatch',k);k.sid=r.sid;S.tasks.push(k);n++}catch(e){if(bb==b||e.message=='Session expired')throw e;skipped.push(bb+': '+j.act+' ('+e.message+')')}}}
 S.picked=[];S.extra=new Set();toast('Dispatched '+n+' task(s) on '+beds.length+' bed(s)');if(skipped.length)alert('Not dispatched:\n'+skipped.join('\n'));break}
-case'dn':{const tk=S.tasks[D.i],ai=ACTS.find(a=>a.name==tk.act);let qty='';if(ai&&ai.cnt=='Yes'){qty=prompt('Quantity completed ('+(ai.unit||'units')+')');if(qty===null||qty.trim()==='')break}await api('closeTask',{sid:tk.sid,quantity:qty});S.tasks[D.i].st='DONE';(DONE[S.tasks[D.i].bed]=DONE[S.tasks[D.i].bed]||[]).push(S.tasks[D.i].act);toast('Task closed');break}case'rt':{const n=prompt('Reassign to: '+WORKERS.map(w=>w.id).join(', '));if(WORKERS.some(w=>w.id==n)){await api('reassignTask',{sid:S.tasks[D.i].sid,to:n});S.tasks[D.i].w=n;toast('Reassigned')}break}
+case'dn':{const tk=S.tasks[D.i],ai=ACTS.find(a=>a.name==tk.act);let qty='';if(ai&&ai.cnt=='Yes'){qty=prompt('Quantity completed ('+(ai.unit||'units')+')');if(qty===null||qty.trim()==='')break}await api('closeTask',{sid:tk.sid,quantity:qty});S.tasks[D.i].st='DONE';(DONE[S.tasks[D.i].bed]=DONE[S.tasks[D.i].bed]||[]).push(S.tasks[D.i].act);toast('Task closed');break}case'rt':{await rtDialog(D.i);break}
 case'res':EX.find(x=>x.id==D.i).open=false;toast('Exception resolved');break;case'addx':if(el('xt').value){EX.push({id:'EX-'+(EX.length+1),bed:b,type:el('xt').value,sev:el('xs').value,open:true,note:'Added from board'});toast('Exception added')}break;
 case'nxassign':{const w=(el('nxw')||{}).value,dt=d(+((el('nxd')||{}).value||0)),todo=nxSteps(b).filter(r=>r.can);if(!w){toast('Choose a worker');return}if(!todo.length){toast('Nothing left to assign right now');return}let n=0;for(const r of todo){const k={i:S.tasks.length,bed:b,act:r.a.name,w,date:dt,st:'ASSIGNED'};const x=await api('dispatch',k);k.sid=x.sid;S.tasks.push(k);n++}toast('Assigned '+n+' step'+(n>1?'s':'')+' to '+((WORKERS.find(z=>z.id==w)||{}).name||w));break}
 case'appr':if(await approve(D.i))toast('Assignment approved');break;case'apprall':for(const p of [...P])await approve(p.id);toast('All assignments approved');break;
@@ -2240,5 +2243,70 @@ async function omGo(){if(OM.busy||!OM.w||!OM.act||!OM.beds.size)return;OM.busy=t
  for(const bed of [...OM.beds]){try{const k={i:S.tasks.length,bed,act,w,date:OM.date,st:'ASSIGNED'},x=await api('dispatch',k);k.sid=x.sid;S.tasks.push(k);OM.beds.delete(bed);done.push(bed)}catch(err){bad.push('Not assigned: '+bed+' – '+(err.message||err))}}
  OM.busy=false;OM.msg=[...(done.length?['Assigned: '+done.join(', ')+'. Each task stays pending until the worker taps Start.']:[]),...bad,...(bad.length?['Beds that did not go through stay ticked. Press Refresh before retrying if a request timed out.']:[])];
  all();omDraw()}
+
+/* Reassign one activity to one or more workers: a tick box per worker, instead of typing an ID.
+ * Ticking a worker who is not yet on this bed + activity adds them; unticking the current worker moves
+ * the existing task to the first ticked worker (reassignTask), and every other ticked worker gets a new task (dispatch). */
+function rtDialog(i){
+ const t=S.tasks[i];
+ return new Promise(resolve=>{
+  const cur=t.w, sel=new Set([cur]);
+  let busy=false;
+  let o=el('rtov');
+  if(!o){o=document.body.appendChild(Object.assign(document.createElement('div'),{id:'rtov',className:'ov'}))}
+  const close=v=>{o.style.display='none';resolve(v)};
+  const draw=msg=>{o.innerHTML=`<div class="card" style="width:min(420px,94vw);max-height:90vh;overflow:auto;display:grid;gap:10px">
+   <div><h2 style="margin:0">Reassign activity</h2><div class="mu">${esc(actLabelId(t.act))} on ${esc(t.bed)}</div></div>
+   <div class="mu">Tick every worker who should do this. Each ticked worker gets their own task.</div>
+   <div style="display:grid;gap:6px">${WORKERS.map(w=>`<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-rt="${esc(w.id)}" ${sel.has(w.id)?'checked':''}> <span>${esc(w.name)}</span> <span class="mu">(${esc(w.id)})</span></label>`).join('')}</div>
+   ${msg?`<div class="wn error">${esc(msg)}</div>`:''}
+   <div class="row"><button class="btn" data-rt="ok" ${sel.size&&!busy?'':'disabled'}>${busy?'Reassigning...':'Reassign'+(sel.size>1?' to '+sel.size+' workers':'')}</button><button class="btn o" data-rt="cancel" ${busy?'disabled':''}>Cancel</button></div></div>`};
+  o.onchange=e=>{const c=e.target;if(busy||!c.dataset.rt||c.type!=='checkbox')return;c.checked?sel.add(c.dataset.rt):sel.delete(c.dataset.rt);draw()};
+  o.onclick=async e=>{
+   const b=e.target.closest('[data-rt]');if(!b||b.type==='checkbox')return;
+   if(b.dataset.rt==='cancel'){close(false);return}
+   if(b.dataset.rt!=='ok'||busy||!sel.size)return;
+   busy=true;draw();
+   const want=[...sel];
+   try{
+    let toAdd;
+    if(sel.has(cur)) toAdd=want.filter(w=>w!==cur);
+    else{const first=want[0];await api('reassignTask',{sid:t.sid,to:first});t.w=first;toAdd=want.slice(1)}
+    const taken=new Set(S.tasks.filter(x=>x!==t&&x.bed==t.bed&&x.act==t.act&&x.st!='DONE').map(x=>x.w));
+    for(const w of toAdd.filter(w=>!taken.has(w))){
+     const k={i:S.tasks.length,bed:t.bed,act:t.act,w,date:t.date,st:'ASSIGNED'};
+     const x=await api('dispatch',k);k.sid=x.sid;S.tasks.push(k);
+    }
+    busy=false;toast('Reassigned');close(true);all();
+   }catch(err){busy=false;draw('Not saved: '+(err.message||err)+'. Press Refresh before retrying if a request timed out.')}
+  };
+  draw();
+  o.style.display='flex';
+ });
+}
+
+/* Assign open steps: one popup, one worker for every step being assigned. Nobody is preselected.
+ * Resolves {w, dd} (worker ID, 0 = today / 1 = tomorrow) or null when cancelled. */
+function naPick(b,todo){
+ return new Promise(resolve=>{
+  let o=el('naov');
+  if(!o){o=document.body.appendChild(Object.assign(document.createElement('div'),{id:'naov',className:'ov'}))}
+  const pre=(el('nxw')||{}).value||'', preD=(el('nxd')||{}).value||'0';
+  let w=pre, dd=preD;
+  const close=v=>{o.style.display='none';resolve(v)};
+  const draw=()=>{const wn=(WORKERS.find(x=>x.id==w)||{}).name||'';
+   const n=todo.length, plural=n>1?'s':'';
+   o.innerHTML=`<div class="card" style="width:min(440px,94vw);max-height:90vh;overflow:auto;display:grid;gap:10px">
+   <div><h2 style="margin:0">Assign ${n} step${plural} to one worker</h2><div class="mu">On ${esc(b)}. Every step below goes to the worker you pick.</div></div>
+   <ul style="margin:0;padding-left:18px;font-size:13px">${todo.map(a=>`<li>${esc(actLabelId(a.name))}</li>`).join('')}</ul>
+   <label style="display:grid;gap:4px;font-size:13px">Worker<select id="nawk" style="width:100%"><option value="" ${w?'':'selected'} disabled>Select a worker...</option>${WORKERS.map(x=>`<option value="${esc(x.id)}" ${x.id==w?'selected':''}>${esc(x.name)} (${S.tasks.filter(t=>t.w==x.id&&t.st!='DONE').length} open)</option>`).join('')}</select></label>
+   <label style="display:grid;gap:4px;font-size:13px">Schedule<select id="nadd" style="width:100%"><option value="0" ${dd=='0'?'selected':''}>Today</option><option value="1" ${dd=='1'?'selected':''}>Tomorrow</option></select></label>
+   <div class="row"><button class="btn" data-na="ok" ${w?'':'disabled'}>${w?'Assign '+n+' step'+plural+' to '+esc(wn):'Choose a worker first'}</button><button class="btn o" data-na="cancel">Cancel</button></div></div>`};
+  o.onchange=e=>{if(e.target.id=='nawk'){w=e.target.value;draw()}else if(e.target.id=='nadd'){dd=e.target.value}};
+  o.onclick=e=>{const t=e.target.closest('[data-na]');if(!t)return;if(t.dataset.na=='cancel'){close(null);return}if(w)close({w,dd:+dd})};
+  draw();
+  o.style.display='flex';
+ });
+}
 </script>
 </body></html>

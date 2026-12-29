@@ -1989,7 +1989,7 @@ function filt(rows){const q=MR.q.trim().toLowerCase(),f=MR.dFrom?new Date(MR.dFr
     &&(!q||[r.act,r.bed,r.cohort,r.grp].concat(r.workers).join(' ').toLowerCase().indexOf(q)>=0)&&inDate(r))}
 function sortRows(list){const k=MR.sortK,dir=MR.sortDir;
   const val=r=>k==='activity'?String(r.act).toLowerCase():k==='bed'?String(r.bed):k==='worker'?(r.workers[0]||'').toLowerCase():k==='status'?r.state:r.whenMs;
-  return list.slice().sort((a,b)=>{if(!k){if(a.pending!==b.pending)return a.pending?-1:1;return b.whenMs-a.whenMs}const x=val(a),y=val(b);return(x<y?-1:x>y?1:0)*dir})}
+  return list.slice().sort((a,b)=>{if(!k){const rk=r=>r.state==='toverify'?0:r.pending?1:2;const d=rk(a)-rk(b);if(d)return d;return b.whenMs-a.whenMs}const x=val(a),y=val(b);return(x<y?-1:x>y?1:0)*dir})}
 function view(tab,T){const dated=!!(MR.dFrom||MR.dTo);
   const base=tab==='history'?T.history:tab==='required'?T.required:T[tab].filter(r=>r.pending||dated||!r.old);
   const f=sortRows(filt(base)),pages=Math.max(1,Math.ceil(f.length/PAGE)),p=Math.min(MR.page[tab]||0,pages-1);

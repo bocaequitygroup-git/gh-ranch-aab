@@ -4,10 +4,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GH_ranch_aab - Activity Assignment Board</title>
 <style>
-:root{--rtp:#0F766E;--rtpbg:#CCFBF1;--rtpln:#0F766E;--bg:#f2f5f1;--pn:#fff;--tx:#1b2a22;--mu:#5d6d64;--ln:#d3ddd5;--hd:#1f3a2e;--ac:#2e7d32;--av:#e4ede6;
+:root{--rtp:#0F766E;--rtpbg:#CCFBF1;--rtpln:#0F766E;--rtptint:#E6FBF6;--bg:#f2f5f1;--pn:#fff;--tx:#1b2a22;--mu:#5d6d64;--ln:#d3ddd5;--hd:#1f3a2e;--ac:#2e7d32;--av:#e4ede6;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--rtp:#5EEAD4;--rtpbg:#134E4A;--rtpln:#14B8A6;--bg:#121a15;--pn:#1b261f;--tx:#e6eee8;--mu:#9bb0a2;--ln:#2e4034;--hd:#0c1510;--av:#243228}}
-:root[data-theme=dark]{--rtp:#5EEAD4;--rtpbg:#134E4A;--rtpln:#14B8A6;--bg:#121a15;--pn:#1b261f;--tx:#e6eee8;--mu:#9bb0a2;--ln:#2e4034;--hd:#0c1510;--av:#243228}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--rtp:#5EEAD4;--rtpbg:#134E4A;--rtpln:#14B8A6;--rtptint:#102C29;--bg:#121a15;--pn:#1b261f;--tx:#e6eee8;--mu:#9bb0a2;--ln:#2e4034;--hd:#0c1510;--av:#243228}}
+:root[data-theme=dark]{--rtp:#5EEAD4;--rtpbg:#134E4A;--rtpln:#14B8A6;--rtptint:#102C29;--bg:#121a15;--pn:#1b261f;--tx:#e6eee8;--mu:#9bb0a2;--ln:#2e4034;--hd:#0c1510;--av:#243228}
 html,body{height:100%;margin:0}body{background:var(--bg);color:var(--tx);font:14px/1.4 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
 *{box-sizing:border-box}button,select,input{font:inherit;color:inherit}
 nav{background:var(--hd);color:#fff;display:flex;align-items:center;gap:12px;padding:8px 14px;flex-wrap:wrap}
@@ -116,6 +116,8 @@ select,input{border:1px solid var(--ln);background:var(--pn);border-radius:6px;p
 .sytb{border-collapse:collapse;font-size:12px;margin:6px 0}.sytb th,.sytb td{padding:3px 14px 3px 0;text-align:left}.sytb th{font-size:11px;color:var(--mu);border-bottom:1px solid var(--ln)}.sytb .up{color:#b3261e;font-weight:600}
 @media(max-width:700px){#ov6 .card{width:100vw;height:100%;border-radius:0}}
 .rtp{display:inline-block;background:var(--rtpbg);color:var(--rtp);border:1px solid var(--rtpln);border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.card.rtpc{background:var(--rtptint);border:1px solid var(--rtpln);border-left:6px solid var(--rtpln)}.eyebrow{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--rtp)}
+.asbar{height:10px;border-radius:99px;background:var(--av);overflow:hidden}.asbar i{display:block;height:100%;background:var(--rtpln);transition:width .25s}
 .nx{border:2px solid var(--ac);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--av)}.nx .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu)}.nx h3{margin:2px 0 4px;font-size:17px;line-height:1.25}.nx .btn{font-size:15px;padding:9px 16px}.nx input[type=date]{font-size:14px;padding:7px}
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--tx);border-top-color:transparent;border-radius:50%;vertical-align:-2px;animation:sfspin .8s linear infinite}@keyframes sfspin{to{transform:rotate(360deg)}}.pv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}@media(max-width:520px){.pv{grid-template-columns:1fr}}.pvc{border:2px solid var(--ln);border-radius:8px;padding:7px 9px}.pvc .k{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);margin-bottom:2px}
 .kv{display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:3px 10px;font-size:13px;margin-top:6px}.kv>span:nth-child(odd){color:var(--mu)}.kv a,.lnk{color:#1a6fd4;text-decoration:underline;text-decoration-style:dotted;font-weight:600;cursor:help}
@@ -537,8 +539,9 @@ left=rows.filter(a=>a.req=='Yes'&&!isDone(b,a)).length;
 const msg=plant?(plantDone(b,c)?'Planting is done in the field. Verify it below to record the planting date and start the crop growing.':'Bed verified ready. Step 1: assign the planting type below to a worker (or override it). Step 2: once it is done, verify it. That records the planting date and starts the crop growing.'):
 c?(c.stage=='PRE_PLANTING'?'Every required prep step is verified or overridden. Verify the bed ready to plant to unlock planting.':'Planting is not available at this stage.'):'Every required prep step is verified or overridden. To unlock planting: (1) approve the proposed assignment, (2) verify the bed ready to plant. The planting types below are greyed until then.';
 const list=rows.map(a=>{const w=why(a,b),t=tasksOf(b).find(x=>x.act==a.name),dn=isDone(b,a),on=S.picked.some(p=>p.act==a.name),off=!!w||!!t||dn,o=dn&&(OVR[b]||{})[a.name];
-return `<div class="row sp" style="padding:6px 0 6px 9px;border-bottom:1px solid var(--ln);border-left:4px solid ${dn?'#2e7d32':off?'#bbb':'#C77700'};${off&&!dn?'opacity:.7':''}"><label>${S.multi?`<input type="checkbox" data-a="pick" data-i="${esc(a.name)}" ${on?'checked':''} ${off&&!on?'disabled':''}> `:''}<b>${dn?'&#9745; ':''}${esc(a.id)} ${esc(a.name)}</b><br><span class="mu">${o?'overridden by '+esc(o.by)+': '+esc(o.reason):dn?(pend.some(r=>r.act==a.name)?'done, awaiting verification':'planting done'):t?esc(t.st.toLowerCase())+' - '+esc(t.w):w?esc(w):'ready to assign'}</span></label>${!dn&&plant?`<span class="row">${!off&&!S.multi?`<button class="btn o" data-a="asgone" data-i="${esc(a.name)}">Assign</button>`:''}<button class="chip" data-a="ovrow" data-i="${esc(a.name)}" title="Count this planting as done, with a written reason">override</button></span>`:''}</div>`}).join('')||'<div class="mu">No planting type is set up for this bay in ACTIVITIES_REFERENCE.</div>';
-return `<div class="card" style="border-color:#2e7d32"><div class="row sp"><b>${esc(grp)}</b>${plant&&!plantDone(b,c)?'<span class="rtp">Ready to Plant</span>':`<span class="mu">${plant?(left?left+' planting step'+(left>1?'s':'')+' open':'planting done'):'bed cleared'}</span>`}</div><div class="mu">${msg} <button class="chip" data-t="Verified">See verified steps</button></div>${list}${vr?'<div class="row" style="margin-top:6px"><button class="btn" data-a="vready">Verify bed ready to plant</button></div>':''}${!c?propOf(b).map(p=>`<div class="row" style="margin-top:6px"><button class="btn" data-a="appr" data-i="${esc(p.id)}">Approve proposed assignment ${esc(p.id)}${p.crop?' ('+esc(p.crop)+')':''}</button></div>`).join(''):''}${plant?plantVerifyRows(b):''}</div>`}
+return `<div class="row sp" style="padding:6px 0 6px 9px;border-bottom:1px solid var(--ln);border-left:4px solid ${dn?'#2e7d32':off?'#bbb':'#C77700'};${off&&!dn?'opacity:.7':''}"><label>${S.multi?`<input type="checkbox" data-a="pick" data-i="${esc(a.name)}" ${on?'checked':''} ${off&&!on?'disabled':''}> `:''}<b>${dn?'&#9745; ':''}${esc(a.id)} ${esc(a.name)}</b><br><span class="mu">${o?'overridden by '+esc(o.by)+': '+esc(o.reason):dn?(pend.some(r=>r.act==a.name)?'done, awaiting verification':'planting done'):t?tasksOf(b).filter(x=>x.act==a.name).map(x=>esc(x.st.toLowerCase())+' - '+esc(x.w)).join(', '):w?esc(w):'ready to assign'}</span></label>${!dn&&plant?`<span class="row">${!off&&!S.multi?`<button class="btn o" data-a="asgone" data-i="${esc(a.name)}">Assign</button>`:''}<button class="chip" data-a="ovrow" data-i="${esc(a.name)}" title="Count this planting as done, with a written reason">override</button></span>`:''}</div>`}).join('')||'<div class="mu">No planting type is set up for this bay in ACTIVITIES_REFERENCE.</div>';
+const go=plant&&!plantDone(b,c),ex=exOf(b).length,warn=go?(S.nxErr&&S.nxErrBed==b?'<div class="wn error"><b>That did not work:</b> '+esc(S.nxErr)+'</div>':'')+(ex?'<div class="wn error">'+ex+' open exception'+(ex>1?'s':'')+' on this bed. See the Exceptions tab.</div>':''):'';
+return `<div class="card${go?' rtpc':''}" ${go?'':'style="border-color:#2e7d32"'}>${go?'<div class="row sp"><span class="eyebrow">Next step</span><span class="rtp">Ready to Plant</span></div>':''}<div class="row sp"><b>${esc(grp)}</b>${go?'':`<span class="mu">${plant?(left?left+' planting step'+(left>1?'s':'')+' open':'planting done'):'bed cleared'}</span>`}</div>${warn}<div class="mu">${msg} <button class="chip" data-t="Verified">See verified steps</button></div>${list}${vr?'<div class="row" style="margin-top:6px"><button class="btn" data-a="vready">Verify bed ready to plant</button></div>':''}${!c?propOf(b).map(p=>`<div class="row" style="margin-top:6px"><button class="btn" data-a="appr" data-i="${esc(p.id)}">Approve proposed assignment ${esc(p.id)}${p.crop?' ('+esc(p.crop)+')':''}</button></div>`).join(''):''}${plant?plantVerifyRows(b):''}</div>`}
 function ovPanel(cand){return cand.length?`<div style="margin-top:10px;padding:8px 10px;border:1px dashed #C77700;border-radius:6px"><div class="row sp"><b>Manager override</b><span class="mu">${[...S.ovSet].filter(n=>cand.some(a=>a.name==n)).length} of ${cand.length} open steps ticked</span></div>
 <div class="mu">Tick the <b>override</b> box on every step above that should be skipped (greyed steps too, for example no previous harvest). Each ticked step is marked complete, any open dispatch for it is closed, and one written reason is logged with your name.</div>
 <div class="row" style="margin-top:6px"><button class="chip" data-a="ovall">Tick all open steps</button><button class="chip" data-a="ovnone">Clear ticks</button></div>
@@ -829,7 +832,7 @@ function actList(b){const bd=BEDS.find(x=>x.id==b),gl=a=>String(a.group||'').tri
 ACTS.filter(a=>applies(a,bd)).forEach(a=>(g[gl(a)]=g[gl(a)]||[]).push(a));
 const row=a=>{const no=a.req=='Yes'&&isDone(b,a)?'done ✓':stageWhy(a,b)||why(a,b);
 return `<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln);flex-wrap:nowrap"><span>${esc(a.id||'')}: <b>${esc(a.name)}</b><div class="mu">${esc(no||a.desc||'')}</div></span>${no?'':`<button class="btn o" data-a="asgone" data-i="${esc(a.name)}">Assign</button>`}</div>`};
-return nextCard(b,true)+liveCard(b)+flowCard(b)+propInfo(cohortOf(b))
+return (nextStep(b).rtp?'':nextCard(b,true))+liveCard(b)+flowCard(b)+propInfo(cohortOf(b))
 +Object.keys(g).map(k=>`<div class="card"><b>${esc(k)}</b>${g[k].map(row).join('')}</div>`).join('')
 +`<p><button class="btn" data-a="asgmany">Assign several activities…</button></p>`
 +activeWork(b)+(state(b)=='POST_HARVEST'?`<p><button class="btn" data-a="turn" ${flow(b).left?'disabled':''}>Verify bed ready and release</button></p>`:'')}
@@ -1004,7 +1007,7 @@ if(S.tab=='Activity'&&S.multi){h+='<p><button class="btn o" data-a="asgback">Bac
 opts=ACTS.filter(a=>(S.cat=='ALL'||S.cat==gl(a))&&!S.picked.some(p=>p.act==a.name)),nAll=av.length,
 wc=w=>{const n=S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length;return n+' open'};
 h+=`<div class="row sp"><span class="mu">Updated ${S.upd||'-'} - board build 2026-10-12 17:50</span><button class="btn o" data-a="refresh">Refresh</button></div>
-${nextCard(b,true)}${liveCard(b)}${flowCard(b)}${propInfo(c)}<div class="card"><div class="row sp"><b>Assign worker(s)</b><span class="mu">${S.crew.size} selected</span></div><div class="row">${WORKERS.map(w=>`<label><input type="checkbox" data-a="wk" data-i="${esc(w.id)}" ${S.crew.has(w.id)?'checked':''}> ${esc(w.name)} <span class="mu">${wc(w).startsWith('0')?'free':wc(w)}</span></label>`).join('')}</div>
+${nextStep(b).rtp?'':nextCard(b,true)}${liveCard(b)}${flowCard(b)}${propInfo(c)}<div class="card"><div class="row sp"><b>Assign worker(s)</b><span class="mu">${S.crew.size} selected</span></div><div class="row">${WORKERS.map(w=>`<label><input type="checkbox" data-a="wk" data-i="${esc(w.id)}" ${S.crew.has(w.id)?'checked':''}> ${esc(w.name)} <span class="mu">${wc(w).startsWith('0')?'free':wc(w)}</span></label>`).join('')}</div>
 <div class="row"><button class="chip" data-a="allw">Select all workers</button><button class="chip" data-a="clrw">Clear workers</button></div>
 <div class="mu" style="margin-top:6px">Date</div><div class="row">${[['Today',0],['Tomorrow',1]].map(([l,o])=>`<button class="chip ${S.when==o?'on':''}" data-a="when" data-i="${o}">${l}</button>`).join('')}</div></div>
 ${(()=>{const bd0=BEDS.find(x=>x.id==b),sib=BEDS.filter(x=>x.bay==bd0.bay&&x.id!=b),bad=x=>{if(!x.ok)return'bed not verified';for(const p of S.picked){const a=ACTS.find(z=>z.name==p.act);if(a){const w=why(a,x.id);if(w)return w}}return''};
@@ -1120,7 +1123,7 @@ catch(err){say(err.message||'Could not sign in',true);throw err}
 finally{clearTimeout(slow);S.loginBusy=false;if(lb){lb.disabled=false;lb.textContent='Log in'}['lu','lp'].forEach(i=>{const x=el(i);if(x)x.disabled=false})}break}
 case'refresh':{toast('Refreshing the board…');const was=t.textContent;if(t.tagName=='BUTTON'){t.disabled=true;t.textContent='Refreshing…'}try{await syncPlanting_();await load();toast('Refreshed at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'}))}finally{if(t.tagName=='BUTTON'){t.disabled=false;t.textContent=was}}break}
 case'wk':if(S.oneWM){S.crew=new Set([D.i])}else{S.crew.has(D.i)?S.crew.delete(D.i):S.crew.add(D.i)};break;case'allw':S.crew=new Set(WORKERS.map(w=>w.id));break;case'clrw':S.crew=new Set();break;case'when':S.when=+D.i;break;
-case'asgone':S.picked=[{act:D.i,crew:null}];S.multi=true;break;case'asgmany':S.multi=true;break;case'asgback':S.multi=false;S.oneWM=false;S.picked=[];break;
+case'asgone':asgOpen(b,D.i);break;case'asgmany':S.multi=true;break;case'asgback':S.multi=false;S.oneWM=false;S.picked=[];break;
 case'awv':S.awv=D.i;break;case'clrp':S.picked=[];break;case'xb':S.extra.has(D.i)?S.extra.delete(D.i):S.extra.add(D.i);break;case'clrb':S.extra=new Set();break;case'allb':{const bd0=BEDS.find(x=>x.id==S.sel);BEDS.filter(x=>x.bay==bd0.bay&&x.id!=S.sel&&x.ok&&!S.picked.some(p=>{const a=ACTS.find(z=>z.name==p.act);return a&&why(a,x.id)})).forEach(x=>S.extra.add(x.id));break}case'pick':{const i=S.picked.findIndex(q=>q.act==D.i);i<0?S.picked.push({act:D.i,crew:null}):S.picked.splice(i,1);break}case'rmp':S.picked.splice(+D.i,1);break;case'cust':{const q=S.picked[+D.i];q.crew=q.crew?null:[...S.crew];break}
 case'pwk':{const q=S.picked[+D.i];q.crew=q.crew.includes(D.w)?q.crew.filter(x=>x!=D.w):[...q.crew,D.w];break}
 case'ovrow':{const act=D.i,rs=prompt('Override "'+act+'" on '+b+'. This counts the step as complete and is logged with your name.\n\nWritten reason (required):');if(!rs||!rs.trim())break;await api('override',{bed:b,act,reason:rs.trim()});(DONE[b]=DONE[b]||[]).push(act);(OVR[b]=OVR[b]||{})[act]={by:(S.user&&S.user.name)||'you',reason:rs.trim()};toast('Override logged');break}
@@ -2286,6 +2289,48 @@ function rtDialog(i){
   draw();
   o.style.display='flex';
  });
+}
+
+/* Assign one activity on one bed: pick workers and a date, submit with progress, then show what was saved.
+ * Sends the same 'dispatch' request and fields as before, one per worker. apiSend is used so the generic progress pop-up does not open on top. */
+function asgOpen(b,act){
+ let o=el('asov');
+ if(!o){o=document.body.appendChild(Object.assign(document.createElement('div'),{id:'asov',className:'ov'}))}
+ const sel=new Set(),done=[],bad=[];let date=amD(0),step='pick',total=0,note='';
+ const nm=w=>(WORKERS.find(x=>x.id==w)||{}).name||w,label=actLabelId(act);
+ const has=w=>S.tasks.some(t=>t.bed==b&&t.act==act&&t.w==w&&t.st!='DONE');
+ const valid=()=>/^20\d\d-\d\d-\d\d$/.test(date);
+ const nice=()=>new Date(date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+ const close=()=>{o.style.display='none';o.onclick=o.onchange=o.oninput=o.onkeydown=null};
+ const okState=()=>{const x=o.querySelector('[data-as=ok]');if(x)x.disabled=!(sel.size&&valid())};
+ const draw=()=>{
+  const head=t=>`<div><h2 id="asttl" style="margin:0">${t}</h2><div class="mu">${esc(label)} on ${esc(b)}</div></div>`;
+  let h;
+  if(step=='pick')h=head('Assign activity')+`<fieldset style="border:0;padding:0;margin:0;display:grid;gap:8px"><legend style="font-weight:700;padding:0 0 6px">Workers</legend>${WORKERS.map(w=>{const taken=has(w.id),n=S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length;return `<label class="row" style="gap:8px;${taken?'opacity:.55':'cursor:pointer'}"><input type="checkbox" data-w="${esc(w.id)}" ${sel.has(w.id)?'checked':''} ${taken?'disabled':''}> <span>${esc(w.name)}</span> <span class="mu">${taken?'already assigned':n?n+' open':'free'}</span></label>`}).join('')}</fieldset>
+   <label style="display:grid;gap:4px;font-weight:700">Date<input type="date" id="asdate" value="${esc(date)}"></label>
+   <div class="row"><button class="btn" data-as="ok" ${sel.size&&valid()?'':'disabled'}>OK</button><button class="btn o" data-as="close">Cancel</button></div>`;
+  else if(step=='send'){const n=done.length+bad.length;h=head('Assigning…')+`<div class="asbar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${n}"><i style="width:${Math.round(n/total*100)}%"></i></div><div class="mu" aria-live="polite">${n} of ${total} processed</div>`}
+  else h=head(!bad.length?'Assigned':done.length?'Partly assigned':'Not assigned')+`<div class="kv"><span>Activity</span><span>${esc(label)}</span><span>Bed</span><span>${esc(b)}</span><span>Date</span><span>${esc(nice())}</span><span>Assigned to</span><span>${done.map(w=>esc(nm(w))).join(', ')||'nobody'}</span></div>${bad.length?`<div class="wn error"><b>Not assigned:</b> ${bad.map(x=>esc(nm(x.w)+' ('+x.why+')')).join('; ')}${note?'<br>'+esc(note):''}</div>`:''}<div class="row"><button class="btn" data-as="done">Done</button></div>`;
+  o.innerHTML=`<div class="card" role="dialog" aria-modal="true" aria-labelledby="asttl" tabindex="-1" style="width:min(440px,94vw);max-height:90vh;overflow:auto">${h}</div>`;
+ };
+ const send=async()=>{
+  const want=[...sel];total=want.length;step='send';S.busy=true;S.nxErr='';draw();o.firstElementChild.focus();
+  for(const w of want){
+   try{const k={i:S.tasks.length,bed:b,act,w,date,st:'ASSIGNED'};const x=await apiSend('dispatch',k);k.sid=x.sid;S.tasks.push(k);done.push(w)}
+   catch(e){const why=String(e.message||e);bad.push({w,why});
+    if(why=='Session expired'){want.slice(done.length+bad.length).forEach(z=>bad.push({w:z,why:'not sent'}));note='Sign in again, then retry.';break}
+    if(why=='Could not reach the workbook')note='A request that timed out may still have saved. Press Done and check the bed before retrying.'}
+   draw();
+  }
+  S.busy=false;step='sum';draw();const x=o.querySelector('[data-as=done]');if(x)x.focus();
+ };
+ o.onchange=o.oninput=e=>{const t=e.target;if(step!='pick')return;if(t.dataset.w){t.checked?sel.add(t.dataset.w):sel.delete(t.dataset.w)}else if(t.id=='asdate')date=t.value;okState()};
+ o.onclick=async e=>{const t=e.target.closest('[data-as]');if(!t)return;const a=t.dataset.as;
+  if(a=='ok'){if(step=='pick'&&sel.size&&valid())send();return}
+  close();
+  if(a=='done'){all();if(!IS_DEMO){try{await load()}catch(err){toast(err.message)}all()}}};
+ o.onkeydown=e=>{if(e.key=='Escape'&&step=='pick')close()};
+ draw();o.style.display='flex';o.firstElementChild.focus();
 }
 
 /* Assign open steps: one popup, one worker for every step being assigned. Nobody is preselected.

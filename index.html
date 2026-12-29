@@ -581,7 +581,7 @@ const cl=!plant&&(gi?(gi.left==0&&gi.wait==0&&gi.total>0):(f.left==0&&f.total>0&
 if(plant)return plantCard(b,f,gi,plant);
 if(cl){const total=gi?gi.total:f.total;return `<div class="card"><div class="sumh">Must be complete first</div>${sumBar(total,total,'required done')}<div class="mu">${waitText('Verify bed ready to plant',f.c)}</div></div>`+plantCard(b,f,gi,plant)+(gi?gateRowsHtml(gi,b,'assign'):listP)}
 return `<div class="card"><div class="sumh">Must be complete first</div>${sumBar(f.total-f.left,f.total,'required done')}
-<div class="mu">${f.total?'':'No required steps. '}${waitText(f.next,f.c)}</div></div>${f.pre?'<div class="wn info">Preview: these steps become the gate once a cohort is approved for this bed.</div>':''}${(gi?gateRowsHtml(gi,b,'assign'):listP)||'<div class="mu" style="padding:4px 0">Nothing required on this bed right now.</div>'}
+<div class="mu">${f.total?waitText(f.next,f.c):'No required steps on this bed right now.'}</div></div>${f.pre?'<div class="wn info">Preview: these steps become the gate once a cohort is approved for this bed.</div>':''}${(gi?gateRowsHtml(gi,b,'assign'):listP)}
 ${vr?'<div class="row" style="margin-top:6px"><button class="btn" data-a="vready">Verify bed ready to plant</button></div>':''}
 ${ovPanel(cand)}`}
 /* ---- Planting readiness: ALL post-harvest and pre-planting activities on the bed, shown the moment a bed is opened ----
@@ -869,10 +869,15 @@ const er=S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b
 return `<div class="nx" style="border-color:${n.col}"><div class="k">Next step</div><h3 style="color:${n.col}">${esc(n.head)}</h3><div class="mu" style="font-size:13px">${n.text}</div>${pan}${act}${th?'<div class="mu" style="margin-top:6px">'+th+'</div>':''}${er}${ex?'<div class="wn error">'+ex+' open exception'+(ex>1?'s':'')+' on this bed. See the Exceptions tab.</div>':''}</div>`}
 function actList(b){const bd=BEDS.find(x=>x.id==b),gl=a=>String(a.group||'').trim()||a.phase,g={};
 ACTS.filter(a=>applies(a,bd)).forEach(a=>(g[gl(a)]=g[gl(a)]||[]).push(a));
-const row=a=>{const no=a.req=='Yes'&&isDone(b,a)?'done ✓':stageWhy(a,b)||why(a,b);
+const gi=gateInfo(b),done=[];
+/* finished required step: crossed out under Completed once verified; until then it stays in its group */
+const row=a=>{if(a.req=='Yes'&&isDone(b,a)){const r=gi&&gi.rows.find(x=>x.a.name==a.name),L=doneBy(b,a.name),o=(OVR[b]||{})[a.name],ver=!!o||(r?r.ver:L.length>0&&L.every(p=>p.ver)),
+ h=stepRow(a,true,ver,(o?'overridden':ver?'verified':'done')+doneLine(b,a.name));if(ver){done.push(h);return''}return h}
+const no=stageWhy(a,b)||why(a,b);
 return `<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln);flex-wrap:nowrap"><span>${esc(a.id||'')}: <b>${esc(a.name)}</b><div class="mu">${esc(no||a.desc||'')}</div>${doneLine(b,a.name)}</span>${no?'':`<button class="btn o" data-a="asgone" data-i="${esc(a.name)}">Assign</button>`}</div>`};
+const cards=Object.keys(g).map(k=>{const h=g[k].map(row).join('');return h?`<div class="card"><b>${esc(k)}</b>${h}</div>`:''}).join('')+(done.length?`<div class="card"><b>Completed (${done.length})</b>${done.join('')}</div>`:'');
 return (nextStep(b).rtp?'':nextCard(b,true))+liveCard(b)+flowCard(b)+propInfo(cohortOf(b))
-+Object.keys(g).map(k=>`<div class="card"><b>${esc(k)}</b>${g[k].map(row).join('')}</div>`).join('')
++cards
 +`<p><button class="btn" data-a="asgmany">Assign several activities…</button></p>`
 +activeWork(b)+(state(b)=='POST_HARVEST'?`<p><button class="btn" data-a="turn" ${flow(b).left?'disabled':''}>Verify bed ready and release</button></p>`:'')}
 

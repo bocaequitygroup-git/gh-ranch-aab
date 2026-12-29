@@ -499,12 +499,14 @@ const dl=c=>c.dl||'Planting date';
 const STG={'Pre-Planting':['PRE_PLANTING',''],'Propagation':['PRE_PLANTING',''],'Planting':['PRE_PLANTING'],'Maintenance':['GROWING','HARVEST_READY'],'IPM & Calibration':['GROWING','HARVEST_READY',''],   // '' = bed with no cohort yet (empty or proposed): prep work can be assigned so gates can be unlocked
 'Harvest':['HARVEST_READY'],'Post-Harvest':['HARVEST_COMPLETE','TERMINATED','PRE_PLANTING','']};
 const STG_MSG={'Pre-Planting':'only before planting','Propagation':'only before planting','Maintenance':'not after harvest / before planting','IPM & Calibration':'not after harvest / before planting','Harvest':'needs manager maturity check','Post-Harvest':'after harvest is complete'};
-const applies=(a,bd)=>{const m=a.name.match(/\(Bays? ([\d &]+)\)/);return!m||!bd||m[1].split(/\D+/).includes(String(bd.bay).replace(/\D/g,''))};
+const bayOk=(a,bd)=>{const m=a.name.match(/\(Bays? ([\d &]+)\)/);return!m||!bd||m[1].split(/\D+/).includes(String(bd.bay).replace(/\D/g,''))};
+const cropOk=(a,bd)=>!(bd&&bd.notForCrop&&bd.notForCrop.includes(a.id));   // CROP_ACTIVITY_TEMPLATE, worked out by the web app (load)
+const applies=(a,bd)=>bayOk(a,bd)&&cropOk(a,bd);
 const isDone=(b,a)=>(DONE[b]||[]).includes(a.name),preOf=a=>a.pre?ACTS.find(x=>x.id==a.pre):null,depOf=a=>ACTS.filter(x=>x.pre==a.id);
 function stageWhy(a,b){const c=cohortOf(b),ok=STG[a.phase];if(!ok)return'';const s=c?c.stage:'';
 if(a.phase=='Planting')return s=='PRE_PLANTING'?(c.ver?'':'needs manager bed verification'):'needs a cohort awaiting planting';
 return ok.includes(s)?'':STG_MSG[a.phase]||''}
-function why(a,b){const bd=BEDS.find(x=>x.id==b);if(!applies(a,bd))return'other bay';if(a.req!='Yes'&&a.phase!='Planting')return'';   // only required gate steps are held to a stage or prerequisite; everything else is open to assign. Planting steps are not gates, but can only be assigned once the bed is verified ready
+function why(a,b){const bd=BEDS.find(x=>x.id==b);if(!bayOk(a,bd))return'other bay';if(!cropOk(a,bd))return'other crop';if(a.req!='Yes'&&a.phase!='Planting')return'';   // only required gate steps are held to a stage or prerequisite; everything else is open to assign. Planting steps are not gates, but can only be assigned once the bed is verified ready
 const s=stageWhy(a,b);if(s)return s;if(a.req!='Yes')return'';const p=preOf(a);if(p&&!isDone(b,p))return'do '+p.id+' first';return''}
 const PMT='Plant Material (Transplant)',PMS='Plant Material (Direct Seed)';   // plant material check: transplant group for TRANSPLANT cohorts, seed group for DIRECT_SEED cohorts (c.pm from CROP_REFERENCE.Planting_Method)
 const pmSkip=(a,c)=>(a.group==PMT&&!(c&&c.pm=='TRANSPLANT'))||(a.group==PMS&&!(c&&c.pm=='DIRECT_SEED'));

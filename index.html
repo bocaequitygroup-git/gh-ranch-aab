@@ -958,6 +958,22 @@ function nrOverview(b){const c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b),cc=c?c.id:
  +(ex.length?ex.map(e=>`<div class="card row sp"><span>${esc(e.type)} <span class="tag" style="background:${e.sev=='HIGH'?'#B3261E':'#C77700'}">${e.sev}</span><div class="mu">${esc(e.note)} - ${e.open?'open':'resolved'}</div></span>${e.open?`<button class="btn" data-a="res" data-i="${e.id}">Resolve</button>`:''}</div>`).join(''):'')
  +`<div class="card"><div class="row"><input id="xt" placeholder="Report an issue on this bed"><select id="xs"><option>HIGH</option><option>MEDIUM</option></select><button class="btn o" data-a="addx">Add exception</button></div></div>`
  +waterCard(b)+profile(b,state(b))}
+/* Dispatch bar: shown as soon as an activity or a worker is picked. It stays at the bottom of the panel, so the OK
+ * button is reachable without scrolling to the end of the activity list. */
+function dispatchBarHtml(){
+  const n=S.picked.length, crew=[...S.crew];
+  if(!n&&!crew.length)return'';
+  const names=crew.map(id=>{const w=WORKERS.find(x=>x.id===id);return w?w.name:id});
+  const custom=S.picked.some(q=>q.crew);
+  const who=custom?'Workers: per activity (customized)':crew.length?'Workers: '+names.map(esc).join(', '):'Workers: pick at least one above';
+  const what=n?S.picked.map(q=>esc(q.act)).join(', '):'Activity: pick at least one above';
+  const ready=n>0&&(crew.length>0||custom);
+  const beds=S.extra.size?' on '+(S.extra.size+1)+' beds':'';
+  return `<div class="dbar" style="position:sticky;bottom:0;z-index:6;background:var(--surface,#fff);border-top:2px solid ${ready?'#2e7d32':'#C77700'};padding:10px 12px;margin:10px -12px -12px;box-shadow:0 -4px 12px rgba(0,0,0,.14)">`+
+    `<div class="sm">${ready?'Ready to dispatch':'Dispatch not ready'}${beds}</div>`+
+    `<div><b>${what}</b></div><div class="sm">${who}</div>`+
+    `<button class="btn" data-a="dispatch" ${ready?'':'disabled'} style="margin-top:6px;${ready?'background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:700':''}">OK, dispatch ${n} task${n==1?'':'s'}</button></div>`;
+}
 function nrRequired(b){const g=gateInfo(b),cand=g.rows.filter(r=>!r.done&&(r.counted||r.t)).map(r=>r.a),col=g.left?'#B3261E':'#C77700',done=g.total-g.left,
  head=g.turn?(g.left?'POST-HARVEST STEPS OPEN':'VERIFY TURNOVER'):g.left?'NOT READY TO PLANT':g.c?'ALL STEPS DONE: VERIFY BED READY':'STEPS COMPLETE',
  msg=g.left?g.left+' of '+g.total+' required step'+(g.total>1?'s':'')+' still open. '+(g.turn?'The bed cannot be released until all are done and a manager verifies the turnover.':'Planting is blocked until all are done and a manager verifies the bed ready.'):(g.c?'All required steps are done. Verify the bed ready to unlock planting.':'All required steps are done. The bed is clear once a crop is approved for it.');
@@ -989,7 +1005,7 @@ ${lock?'':`<div class="row"><button class="chip ${S.cat=='ALL'||!cats.includes(S
 <div class="card"><div class="row sp"><b>${lock?'Selected activities':'Other activities to assign'}</b><span class="mu">${S.picked.length} selected</span><button class="chip" data-a="clrp">Clear selection</button></div>${lock?'':`<div id="pl" style="max-height:220px;overflow:auto;border:1px solid var(--ln);border-radius:6px;padding:4px 6px;margin:6px 0">${av.filter(a=>(S.cat=='ALL'||!cats.includes(S.cat)||S.cat==gl(a))).sort((x,y)=>cats.indexOf(gl(x))-cats.indexOf(gl(y))||String(x.id).localeCompare(String(y.id),undefined,{numeric:true})).map(a=>{const w=why(a,b),on=S.picked.some(p=>p.act==a.name);return `<label style="display:block;${w&&!on?'opacity:.5':''}"><input type="checkbox" data-a="pick" data-i="${esc(a.name)}" ${on?'checked':''} ${w&&!on?'disabled':''}> ${esc(a.id)}: ${esc(a.name)}${a.group==PMT?' <span class="mu">(transplant crops)</span>':a.group==PMS?' <span class="mu">(direct-seeded crops)</span>':''}${w?' <span class="mu">- '+w+'</span>':''}${ovOk(a,b)?' <label class="chip" style="cursor:pointer" title="Tick to override this step"><input type="checkbox" data-a="ovchk" data-i="'+esc(a.name)+'" '+(S.ovSet.has(a.name)?'checked':'')+'> override</label>':''}</label>`}).join('')||'<span class="mu">No activities loaded.</span>'}</div>`}${S.picked.map((p,i)=>`<div class="card"><div class="row sp"><span>${esc(actLabelId(p.act))}</span><span class="row"><button class="chip" data-a="cust" data-i="${i}">${p.crew?'use shared crew':'customize'}</button><button class="chip" data-a="rmp" data-i="${i}">remove</button></span></div>${p.crew?`<div class="row">${WORKERS.map(w=>`<label><input type="checkbox" data-a="pwk" data-i="${i}" data-w="${esc(w.id)}" ${p.crew.includes(w.id)?'checked':''}> ${esc(w.name)}</label>`).join('')}</div>`:''}</div>`).join('')||'<p class="mu">No activity selected yet. Pick a step above, or an activity from the list.</p>'}
 <div class="mu">Workers picked above apply to every ticked activity. Use customize on a row to give that activity a different crew.</div></div>
 ${activeWork(b)}
-<p><button class="btn" data-a="dispatch">Dispatch selected tasks (${S.picked.length}${S.extra.size?' on '+(S.extra.size+1)+' beds':''})</button></p>
+${dispatchBarHtml()}
 ${post?`<p><button class="btn" data-a="turn" ${f.left?'disabled':''}>Verify Bed Ready & Release to Available</button><div class="mu">${f.left?f.left+' required step'+(f.left>1?'s':'')+' still to complete (or override above).':'All required steps complete.'}</div></p>`:''}`}
 if(S.tab=='Verified'||(NR&&S.tab=='Release')){if(c&&S.tab=='Verified')h+=fixDateCard(c,b);const all=S.ovTab=='all',rows=OVLOG.filter(o=>all||o.bed==b),fm=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'',
 aid=n=>{const a=ACTS.find(x=>x.name==n);return a&&a.id?a.id:''},num=s=>String(s).split(/\D+/).map(x=>x.padStart(4,'0')).join('.');

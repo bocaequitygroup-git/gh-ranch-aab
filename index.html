@@ -1054,7 +1054,7 @@ if(!NR&&S.tab=='Overview'){const pl=plantStage(b);if(pl)h+=plantCard(b,flow(b),g
 ''}${c.stage!='TERMINATED'&&c.stage!='HARVEST_COMPLETE'?'<button class="btn o" data-a="move">Move cohort</button><button class="btn r" data-a="term">Terminate</button>':''}</div>${pl?'':gnote(b)}`
 :`<div class="card">No cohort on this bed.${propOf(b).map(p=>`<div class="mu">Proposed: ${esc(pName(p))} (${p.id}), planting ${pDate(p)}</div>`).join('')}${BEDS.find(x=>x.id==b).ok?'':'<div class="mu">Bed status not verified in GH_BED_MASTER.</div><button class="btn" data-a="verifybed">Verify bed</button>'}</div>`}
 if(!NR&&S.tab=='Overview')h+=planHist(b,st)+waterCard(b)+profile(b,st);
-if(S.tab=='Activity'&&!S.multi)h+=actList(b);
+if(S.tab=='Activity'&&!S.multi)h+=irrBtn(b)+actList(b);
 if(S.tab=='Activity'&&S.multi){h+='<p><button class="btn o" data-a="asgback">Back to activity list</button>'+(S.oneWM?' <span class="mu">One worker to many beds: pick one worker, then tick the other beds in this bay below.</span>':'')+'</p>';const post=st=='POST_HARVEST',f=flow(b),lock=false,CATO=['Bed Preparation','Propagation & Nursery','Plant Material (Transplant)','Plant Material (Direct Seed)','Pre-Planting & Planting','Planting DOB','Crop Maintenance','IPM & Calibration','Harvest & Post-Harvest'],gl=a=>String(a.group||'').trim()||a.phase,gi0=gateInfo(b),cardOn=(f.c&&f.s=='PRE_PLANTING'&&f.c.ver)||(gi0?(gi0.left==0&&gi0.wait==0&&gi0.total>0):(f.left==0&&f.total>0&&f.s=='PRE_PLANTING')),av=ACTS.filter(a=>applies(a,BEDS.find(x=>x.id==b))&&!stageWhy(a,b)&&a.phase!='Planting'&&!(a.req=='Yes'&&isDone(b,a))),cats=[...new Set(ACTS.map(gl))].sort((x,y)=>(CATO.indexOf(x)<0?99:CATO.indexOf(x))-(CATO.indexOf(y)<0?99:CATO.indexOf(y))),
 opts=ACTS.filter(a=>(S.cat=='ALL'||S.cat==gl(a))&&!S.picked.some(p=>p.act==a.name)),nAll=av.length,
 wc=w=>{const n=S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length;return n+' open'};
@@ -2428,5 +2428,46 @@ function naPick(b,todo){
   o.style.display='flex';
  });
 }
+</script>
+<style>#irov{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:25}#irov.open{display:flex}#irov>div{background:var(--pn);width:min(760px,96vw);max-height:92vh;overflow:auto;border-radius:10px;padding:16px}#irov label{display:grid;gap:2px;font-size:12px;margin-bottom:8px}#irov input,#irov select{padding:6px;font:inherit}</style>
+<div id="irov" role="dialog" aria-modal="true" aria-label="Irrigation"><div id="irbody"></div></div>
+<script>
+/* ---- Manager-directed irrigation: any GROWING bed, scheduled or not. The server makes every eligibility decision. ---- */
+const canIrr=()=>!IS_DEMO&&!!S.user&&S.user!==true&&String(S.user.role||'').trim().toLowerCase()=='manager';
+const IRR={d:null,bed:'',err:'',ok:'',busy:false};
+const irrBadge='<span class="pl am">Unscheduled (GROWING)</span>';
+function irrBtn(b){const c=cohortOf(b);return canIrr()&&c&&c.stage=='GROWING'?`<p><button type="button" class="btn" data-irr="open" data-bed="${esc(b)}" style="background:#2E7D32;border-color:#2E7D32;color:#fff">Assign irrigation</button></p>`:''}
+function irrDraw(){const d=IRR.d,o=el('irbody');
+  let h='<div class="row sp"><h2>Irrigation</h2><button type="button" class="btn o" data-irr="close">Close</button></div>';
+  if(IRR.err)h+=`<div class="wn error" role="alert">${esc(IRR.err)}</div>`;
+  if(IRR.ok)h+=`<p role="status"><b>${esc(IRR.ok)}</b></p>`;
+  if(!d){o.innerHTML=h+(IRR.err?'<button type="button" class="btn" data-irr="reload">Try again</button>':'<p class="mu">Loading…</p>');return}
+  const G=d.growingBeds||[];
+  if(IRR.bed&&!G.some(g=>g.bed_id+'|'+g.cohort_id==IRR.bed||g.bed_id==IRR.bed))h+=`<p class="mu">${esc(IRR.bed.split('|')[0])} has no GROWING cohort the server can irrigate.</p>`;
+  const sel=G.find(g=>g.bed_id+'|'+g.cohort_id==IRR.bed)||G.find(g=>g.bed_id==IRR.bed);
+  if(!G.length)h+='<p class="mu">No bed has a GROWING cohort.</p>';
+  else{h+=`<label>Growing bed<select id="irg"><option value="">Choose a bed</option>${G.map(g=>`<option value="${esc(g.bed_id+'|'+g.cohort_id)}" ${g===sel?'selected':''}>${esc(g.bed_id+' · '+g.crop_name+' · '+g.cohort_id)}${g.had_existing_schedule?'':' · unscheduled'}</option>`).join('')}</select></label>`;
+    if(sel)h+=`<p class="mu">Zone ${esc(sel.zone_id)} ${sel.had_existing_schedule?'<span class="pl ok">Has schedule</span>':irrBadge}</p>
+<label>Worker<select id="irw"><option value="">Choose a worker</option>${(d.workers||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></label>
+<label>Volume (gallons)<input id="irv" type="number" min="0" step="any"></label>
+<label>Duration (seconds, optional if a volume is entered)<input id="irs" type="number" min="0" step="1"></label>
+<label>Reason<input id="irr" maxlength="200"></label>
+${sel.had_existing_schedule?'':'<label>Why there is no schedule (optional)<input id="irx" maxlength="200"></label>'}
+<button type="button" class="btn" data-irr="send" style="background:#2E7D32;border-color:#2E7D32;color:#fff">Assign irrigation</button>`;}
+  h+='<h3>Recent assignments</h3>'+((d.activities||[]).filter(a=>a.run_kind=='MANAGER_DIRECTED').slice(0,15).map(a=>`<div class="card"><b>${esc(a.bed_id)}</b> · ${esc(a.worker_name||a.assigned_worker_id)} · ${a.authorized_volume_gal!==''&&a.authorized_volume_gal!=null?esc(a.authorized_volume_gal)+' gal':esc(a.authorized_duration_sec)+' sec'} · ${esc(a.state)} ${a.had_existing_schedule===false?irrBadge:''}<div class="mu">${esc(a.reason_code)}</div></div>`).join('')||'<p class="mu">None yet.</p>');
+  o.innerHTML=h}
+async function irrLoad(){try{IRR.d=await api('getManagerIrrigationView');}catch(e){IRR.d=null;IRR.err=e.message}irrDraw()}
+function irrOpen(bed){if(!canIrr())return;Object.assign(IRR,{d:null,bed:bed||'',err:'',ok:''});el('irov').classList.add('open');irrDraw();irrLoad()}
+async function irrSend(btn){if(IRR.busy)return;const g=(IRR.d.growingBeds||[]).find(x=>x.bed_id+'|'+x.cohort_id==el('irg').value),v=id=>el(id)?el(id).value.trim():'';if(!g)return;
+  const p={bed_id:g.bed_id,zone_id:g.zone_id,cohort_id:g.cohort_id,crop_id:g.crop_id,assigned_worker_id:v('irw'),authorized_volume_gal:v('irv'),authorized_duration_sec:v('irs'),reason_code:v('irr'),schedule_bypass_reason:v('irx')};
+  const fail=m=>{let w=el('irmsg');if(!w){w=document.createElement('div');w.id='irmsg';w.className='wn error';w.setAttribute('role','alert');btn.before(w)}w.textContent=m};
+  IRR.busy=true;btn.disabled=true;
+  try{const r=await api('createManagerDirectedActivity',p);IRR.ok='Assigned '+r.activity_id+' on '+r.bed_id+(r.had_existing_schedule===false?' (unscheduled)':'');IRR.err='';await irrLoad()}
+  catch(e){fail(e.message+(e.message=='Could not reach the workbook'?'. It may still have saved: close and reopen Irrigation to check before retrying.':''))}
+  finally{IRR.busy=false;btn.disabled=false}}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-irr]');if(!t)return;const a=t.dataset.irr;
+  if(a=='open')irrOpen(t.dataset.bed);else if(a=='close')el('irov').classList.remove('open');else if(a=='reload'){IRR.err='';irrDraw();irrLoad()}else if(a=='send')irrSend(t)});
+document.addEventListener('change',e=>{if(e.target.id=='irg'){IRR.bed=e.target.value;IRR.ok='';irrDraw()}});
+(()=>{const nav=document.querySelector('nav .bt');if(!nav)return;const b=document.createElement('button');b.type='button';b.textContent='Irrigation';b.dataset.irr='open';b.hidden=true;nav.appendChild(b);setInterval(()=>{b.hidden=!canIrr()},1000)})();
 </script>
 </body></html>

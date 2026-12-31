@@ -231,7 +231,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()})})();
 <div class="ov" id="ov6"><div class="card" role="dialog" aria-modal="true" aria-label="Operation planner"></div></div>
 <script>
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbxbukcrEuHnzMVhf6j3BEjOCo-GR_h3oq6RRMTVqNki0eXf1imSWwXyKX3s1S-SndVXsA/exec';           // paste the Apps Script web app /exec URL (Code_GH.gs); blank = demo mode
-let TIMEOUT=45000;const IS_DEMO=!/^https:\/\/script\.google\.com\/macros\//.test(WEB_APP_URL);
+let TIMEOUT=45000;
 const STAGE={PRE_PLANTING:'#D8CFAE',GROWING:'#8FBF8A',HARVEST_READY:'#2E7D32',HARVEST_COMPLETE:'#7C8B98',TERMINATED:'#C9C2AE'};
 const QCOL={MUST_DO:'#B3261E',ATTENTION:'#C77700',ROUTINE:'#5B8FC9',PROPOSED:'#E0A526'};
 const BAYS=[['GH-1','Bay 1 Cold zone','R',5],['GH-2','Bay 2 Temperate canopy','B',8],['GH-3','Bay 3 Indigenous specialty','B',8],['GH-4','Bay 4 Tropical high-wire','G',5]];
@@ -247,9 +247,8 @@ const P=[['ONI-GH-2027-W01','Onions','GH-1-R03',7],['TUR-GH-2027-W01','Turnips',
 .map(p=>({id:p[0],crop:p[1],rec:p[2],date:d(p[3])}));
 const EX=[{id:'EX-1',bed:'GH-4-G02',type:'Gutter drip leak',sev:'HIGH',open:true,note:'Reported on morning walk'}];
 const ACTS=[];   // {id,name,group,phase,req} from ACTIVITIES_REFERENCE (live); ids are Act-<Phase>-<n> (e.g. Act-Pre-Planting-4); demo seed below
-if(IS_DEMO)Object.entries({'Soil & Bed Prep':['Pull plastic & drip','Bed prep & fertigation check','Install trellis'],'Crop Maintenance':['Prune & train','Scout pests','Irrigation check','Thin & weed'],'Harvest Operations':['Harvest','Grade & pack','Haul to cooler'],'Post-Harvest & Sanitation':['Clear debris','Power-wash bench or flush gutter','Verify bed ready']}).forEach(([g,l])=>l.forEach(n=>{const ph=g=='Harvest Operations'?'Harvest':g=='Post-Harvest & Sanitation'?'Post-Harvest':'Maintenance';ACTS.push({id:'Act-'+ph+'-'+(ACTS.filter(x=>x.phase==ph).length+1),name:n,group:g,phase:ph,req:g=='Post-Harvest & Sanitation'?'Yes':'No'})}));
 const WORKERS=['lisa','john','amara','kofi'].map(x=>({id:x,name:x[0].toUpperCase()+x.slice(1)})),HIST=[],RECENT=[],DONE={},OVR={},GATES={},OVLOG=[],STEPWORK=[];   // DONE: bed -> completed activity names; OVR: bed -> {activity: {by,reason}} for manager overrides
-const S={board:'infra',view:'stage',filt:'ALL',sel:null,tab:'Overview',net:IS_DEMO?'demo':'wait',tasks:[],cat:'ALL',user:IS_DEMO,tok:null,upd:'',err:'',crew:new Set(),picked:[],extra:new Set(),when:0,needLogin:false,queue:false,ovSet:new Set(),ovWhy:'',ovTab:'bed'};
+const S={board:'infra',view:'stage',filt:'ALL',sel:null,tab:'Overview',net:'wait',tasks:[],cat:'ALL',user:false,tok:null,upd:'',err:'',crew:new Set(),picked:[],extra:new Set(),when:0,needLogin:false,queue:false,ovSet:new Set(),ovWhy:'',ovTab:'bed'};
 /* Assign, verify and portion check show a progress popup (opPop) that stays until OK. Calls sent one after another share one popup. */
 const JOB_KIND={dispatch:['Assigning activity','assigned'],verifyWork:['Verifying work','verified'],checkPortion:['Checking portion','checked']};
 let JOB=null;
@@ -264,7 +263,7 @@ async function api(action,payload){const k=JOB_KIND[action];if(!k)return apiSend
     if(!J.open)J.timer=setTimeout(()=>{JOB=null;el('oppop').querySelector('h4').textContent=J.title;
       const why=J.bad.length?'\n'+J.bad.length+' not '+J.word+': '+[...new Set(J.bad)].join(' '):'';
       if(!J.ok)J.P.fail(why.trim());else J.P.done(J.ok+' '+J.word+'.'+(J.auto?' Activity verified.':'')+why)},400)}}
-async function apiSend(action,payload){if(IS_DEMO)return{ok:true};const c=new AbortController(),t=setTimeout(()=>c.abort(),TIMEOUT);let j;
+async function apiSend(action,payload){if(!/^https:\/\/script\.google\.com\/macros\//.test(WEB_APP_URL))throw new Error('Web app URL is not configured');const c=new AbortController(),t=setTimeout(()=>c.abort(),TIMEOUT);let j;
 try{const r=await fetch(WEB_APP_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:S.tok,...payload}),signal:c.signal});j=await r.json()}
 catch(e){S.net='offline';S.err='cannot reach web app';throw new Error('Could not reach the workbook')}finally{clearTimeout(t)}
 S.net='online';S.err='';if(!j.ok){if(j.error=='Session expired'){S.tok=null;S.user=null;S.needLogin=true;try{sessionStorage.removeItem('gh')}catch(x){}}throw new Error(j.error||'Workbook rejected the change')}return j}
@@ -274,16 +273,16 @@ const BED_READY={};   /* cohorts whose bed this manager verified ready this sess
 const isPropagationAct=a=>/^act-propagation/i.test(String(a.name||''))||/propagation\s*&\s*nursery/i.test(String(a.group||''))||/^propagation$/i.test(String(a.phase||''));
 async function load(){let r;try{r=await api('load')}catch(e){if(S.net!='offline')throw e;S.net='wait';try{drawTop()}catch(x){}r=await api('load')}   /* one automatic retry: the first call after idle is an Apps Script cold start */
 BAYS.length=BEDS.length=STATIONS.length=C.length=P.length=0;S.tasks.length=0;
-ACTS.length=0;ACTS.push(...(r.activities||[]).filter(a=>!isPropagationAct(a)));   /* propagation/nursery runs outside the bed boards */if(!IS_DEMO&&!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!IS_DEMO&&!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);PERMPLAN.length=0;PERMPLAN.push(...(r.permPlan||[]));PLANNEDBEDS.length=0;PLANNEDBEDS.push(...(r.plannedBeds||[]));ROLL=r.bayRollup||null;UNLOCK=r.ghUnlock||UNLOCK;BAYSTAGE=r.bayStages||BAYSTAGE;HOLDS=r.holds||{};/* Packing-house stations are not growing beds: remove them from the board (matched on Bed_Infrastructure_Type). */{const PACK=/^(Packing Station|Packhouse)/i,packBays=new Set();for(let i=BEDS.length-1;i>=0;i--)if(PACK.test(String(BEDS[i].type||''))){packBays.add(BEDS[i].bay);BEDS.splice(i,1)}const withBeds=new Set(BEDS.map(x=>x.bay));for(let i=BAYS.length-1;i>=0;i--)if(packBays.has(BAYS[i].id)&&!withBeds.has(BAYS[i].id))BAYS.splice(i,1)}STATIONS.push(...(r.stations||[]));C.push(...r.cohorts);C.forEach(c=>{if(BED_READY[c.id])c.ver=true});P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i,recv:Date.now()})));
+ACTS.length=0;ACTS.push(...(r.activities||[]).filter(a=>!isPropagationAct(a)));   /* propagation/nursery runs outside the bed boards */if(!r.activities)toast('Web app is out of date: redeploy Code_GH.gs as a new version');else if(!r.activities.length)toast('ACTIVITIES_REFERENCE has no rows with Active = Yes');S.build=r.build||'';BAYS.push(...r.bays);BEDS.push(...r.beds);PERMPLAN.length=0;PERMPLAN.push(...(r.permPlan||[]));PLANNEDBEDS.length=0;PLANNEDBEDS.push(...(r.plannedBeds||[]));ROLL=r.bayRollup||null;UNLOCK=r.ghUnlock||UNLOCK;BAYSTAGE=r.bayStages||BAYSTAGE;HOLDS=r.holds||{};/* Packing-house stations are not growing beds: remove them from the board (matched on Bed_Infrastructure_Type). */{const PACK=/^(Packing Station|Packhouse)/i,packBays=new Set();for(let i=BEDS.length-1;i>=0;i--)if(PACK.test(String(BEDS[i].type||''))){packBays.add(BEDS[i].bay);BEDS.splice(i,1)}const withBeds=new Set(BEDS.map(x=>x.bay));for(let i=BAYS.length-1;i>=0;i--)if(packBays.has(BAYS[i].id)&&!withBeds.has(BAYS[i].id))BAYS.splice(i,1)}STATIONS.push(...(r.stations||[]));C.push(...r.cohorts);C.forEach(c=>{if(BED_READY[c.id])c.ver=true});P.push(...r.proposals);S.tasks.push(...r.tasks.map((t,i)=>({...t,i,recv:Date.now()})));
 if(r.workers&&r.workers.length){WORKERS.length=0;WORKERS.push(...r.workers)}
 HIST.length=0;HIST.push(...(r.history||[]));Object.keys(DONE).forEach(k=>delete DONE[k]);Object.assign(DONE,r.done||{});STEPWORK.length=0;STEPWORK.push(...(r.stepWork||[]));RECENT.length=0;RECENT.push(...(r.review||[]).filter(x=>x.end).sort((x,y)=>y.end-x.end).map(x=>({bed:x.bed,act:x.act,w:x.worker,at:x.end})));OVLOG.length=0;OVLOG.push(...(r.ovLog||[]));Object.keys(OVR).forEach(k=>delete OVR[k]);Object.assign(OVR,r.ovr||{});Object.keys(GATES).forEach(k=>delete GATES[k]);(r.gates||[]).forEach(g=>{GATES[g.bed]=g});window.REVIEW=Array.isArray(r.review)?r.review:[];window.REVIEW_OK=Array.isArray(r.review);S.upd=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 /* ---- Background auto-refresh: the board is a pull snapshot (FIELD_LIVE_SESSION etc. are only re-read on login, a write action, or Refresh), so a worker finishing a task on their own phone never pushes to an open manager tab on its own. This polls quietly and re-renders, without disturbing anything the manager is actively doing. ---- */
 let pollTimer=null,lastLoad=0;
 const modalOpen=()=>[...document.querySelectorAll('.ov')].some(o=>o.style.display=='flex');
 const typing=()=>{const a=document.activeElement;return!!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))};
-const pollBlocked=()=>S.busy||S.needLogin||!S.user||IS_DEMO||document.hidden||modalOpen()||typing()||(S.gen&&S.gen.busy)||S.loginBusy;
+const pollBlocked=()=>S.busy||S.needLogin||!S.user||document.hidden||modalOpen()||typing()||(S.gen&&S.gen.busy)||S.loginBusy;
 async function quietLoad(){const now=Date.now();if(now-lastLoad<4000)return false;lastLoad=now;try{await load();return true}catch(e){return false}}
-function schedulePoll(){clearTimeout(pollTimer);if(IS_DEMO)return;pollTimer=setTimeout(async()=>{if(!pollBlocked()&&await quietLoad())all();schedulePoll()},45000)}
+function schedulePoll(){clearTimeout(pollTimer);pollTimer=setTimeout(async()=>{if(!pollBlocked()&&await quietLoad())all();schedulePoll()},45000)}
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&!pollBlocked()&&await quietLoad())all()});
 const cohortOf=b=>{const L=C.filter(c=>c.bed==b),rk={HARVEST_READY:0,GROWING:1,PRE_PLANTING:2},live=L.filter(c=>c.stage in rk).sort((x,y)=>rk[x.stage]-rk[y.stage]||String(x.dob||'9').localeCompare(String(y.dob||'9')));return live[0]||L[0]};   /* a bed can hold several cohorts (e.g. perennials): the one in the ground wins over one still waiting to be planted */
 const propOf=b=>P.filter(p=>p.rec==b);
@@ -298,7 +297,7 @@ const el=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,m=>(
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
 /* Items waiting for a manager: shared work to check or verify, single steps to verify, required steps done. */
 function mrWaiting(){try{if(typeof tabRows!='function'||S.needLogin||!S.user)return 0;const T=tabRows();return T.required.filter(r=>r.can).length+T.multi.filter(r=>r.pending).length+T.single.filter(r=>r.pending).length}catch(e){return 0}}
-function drawAlarm(){{const aa=el('aanav');if(aa)aa.style.display=(canGen()&&!IS_DEMO)?'':'none'}const n=mrWaiting(),b=el('mrban'),nv=el('mrnav');if(nv)nv.textContent='Manager review'+(n?' ('+n+')':'');if(!b)return;
+function drawAlarm(){{const aa=el('aanav');if(aa)aa.style.display=(canGen())?'':'none'}const n=mrWaiting(),b=el('mrban'),nv=el('mrnav');if(nv)nv.textContent='Manager review'+(n?' ('+n+')':'');if(!b)return;
 b.innerHTML=n?`<div role="alert" style="background:#B3261E;color:#fff;padding:10px 14px;margin:0 0 8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b>${n} item${n>1?'s are':' is'} waiting in Manager review (checks and verifications awaiting your attention).</b><button class="btn" data-mrev="1" style="background:#fff;color:#B3261E">Open Manager review</button></div>`:''}
 /* ---- live clock and budget for active sessions ---- */
 const liveNow=t=>t.elapsedMs==null?null:t.elapsedMs+(t.running?Date.now()-(t.recv||Date.now()):0);
@@ -364,7 +363,7 @@ dl.querySelector('#dsum-ok').onclick=()=>dl.close();
 if(!dl.open)dl.showModal()}
 function setBoard(k){S.board=k;const errs=[];[drawTop,drawMap,side,drawGenView].forEach(f=>{try{f()}catch(e){errs.push(f.name+': '+e.message);console.error(e)}});if(errs.length)toast('Board error - '+errs[0])}
 function drawTop(){drawAlarm();document.querySelectorAll('nav [data-board]').forEach(b=>{const on=b.dataset.board===S.board;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});el('net').innerHTML=S.net=='demo'?'Demo mode (no web app URL)':S.net=='wait'?'Connecting...':S.net=='online'?`<span class="dot" style="background:#66bb6a"></span>Connected${S.upd?' - updated '+S.upd:''}`:`<span class="dot" style="background:#ef5350"></span>Not connected${S.err?': '+esc(S.err):''}`;
-el('plb').style.display=canGen()?'':'none';el('opb').style.display=canGen()?'':'none';el('arb').style.display=canGen()&&!IS_DEMO?'':'none';['tmb','lhb'].forEach(x=>{const b=el(x);if(b)b.style.display=S.user&&!IS_DEMO?'':'none'});{const w=el('wlb');if(w)w.style.display=canWater()?'':'none'}el('lg').textContent=S.user?'Log out'+(S.user.name?' ('+S.user.name+')':''):'Log in';el('ov').style.display=S.needLogin?'flex':'none';
+el('plb').style.display=canGen()?'':'none';el('opb').style.display=canGen()?'':'none';el('arb').style.display=canGen()?'':'none';['tmb','lhb'].forEach(x=>{const b=el(x);if(b)b.style.display=S.user?'':'none'});{const w=el('wlb');if(w)w.style.display=canWater()?'':'none'}el('lg').textContent=S.user?'Log out'+(S.user.name?' ('+S.user.name+')':''):'Log in';el('ov').style.display=S.needLogin?'flex':'none';
 el('tb').innerHTML=['ALL','OCCUPIED','PROPOSED','AVAILABLE','UNVERIFIED','POST_HARVEST','EXCEPTION'].map(f=>`<button class="chip ${S.filt==f?'on':''}" data-f="${f}">${f.replace('_',' ').toLowerCase()}</button>`).join('')+`<button class="btn" data-a="queue">Assignment queue (${P.length})</button><button class="btn" data-mrev="1">Manager review${mrWaiting()?' ('+mrWaiting()+')':''}</button><button class="btn" data-a="onemany" style="background:#2E7D32;border-color:#2E7D32;color:#fff">&#128100; One worker to many beds</button>`;
 el('vw').innerHTML=['stage','queue'].map(v=>`<button class="chip ${S.view==v?'on':''}" data-v="${v}">${v=='stage'?'Current stage':'Queue priority'}</button>`).join('');
 const L=S.view=='stage'?Object.entries(STAGE):Object.entries(QCOL);el('lg2').innerHTML=L.map(([k,v])=>`<span><i style="background:${v}"></i>${k.replace('_',' ').toLowerCase()}</span>`).join('')+'<span><i style="background:#E4EDE6;border:1px solid #9bb0a2"></i>available</span><span><i style="background:#C77700;border-radius:50%"></i>required steps open</span>'}
@@ -701,7 +700,7 @@ document.addEventListener('keydown',e=>{const o=document.getElementById('pmov');
    opens, never during the board refresh. Backend: Code_GH.gs actions logWater / waterLog, waterSummary, cropProfile. */
 const WL={ws:{data:null,at:0,err:'',errAt:0,busy:false},irr:{},gen:0,open:false,busy:false,f:null};
 const WL_ROLES=['manager','founder','owner'],WL_RUNS=['IRRIGATION','FERTIGATION','FLUSH','CALIBRATION'],WL_SRC=['METERED','DOSING_TOTALIZER','ESTIMATED'],WL_BAYS=['GH-1','GH-2','GH-3','GH-4'];
-const canWater=()=>!IS_DEMO&&!!S.user&&S.user!==true&&WL_ROLES.includes(String(S.user.role||'').trim().toLowerCase());
+const canWater=()=>!!S.user&&S.user!==true&&WL_ROLES.includes(String(S.user.role||'').trim().toLowerCase());
 const wlToday=()=>{const x=new Date();return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const wlMoney=n=>n==null||n===''?'n/a':'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const wlGal=n=>n==null||n===''?'n/a':Number(n).toLocaleString('en-US',{maximumFractionDigits:1})+' gal';
@@ -712,16 +711,16 @@ async function wlLoadSummary(force){const w=WL.ws;if(!canWater()||w.busy)return;
  const g=WL.gen;w.busy=true;w.err='';wlRefreshViews();
  try{const r=await api('waterSummary');if(g==WL.gen){w.data=r.waterSummary||null;w.at=Date.now()}}catch(e){w.err=e.message||'Could not load water totals';w.errAt=Date.now()}
  w.busy=false;if(g!=WL.gen)return wlLoadSummary(true);wlRefreshViews()}
-async function wlLoadIrr(crop,force){if(IS_DEMO||!S.user||!crop)return;const x=WL.irr[crop];if(x&&(x.busy||(!force&&(x.v||x.err))))return;
+async function wlLoadIrr(crop,force){if(!S.user||!crop)return;const x=WL.irr[crop];if(x&&(x.busy||(!force&&(x.v||x.err))))return;
  WL.irr[crop]={busy:true};wlRefreshViews();
  try{const r=await api('cropProfile',{crop}),v=r.profile||{};WL.irr[crop]={v:{irrProfileId:v.irrId||'',irrStage:v.irrStage||'',heatRule:v.heatRule||'',irrNote:v.irrNote||''}}}catch(e){WL.irr[crop]={err:e.message||'Could not load the irrigation profile'}}
  wlRefreshViews()}
 function wlBayLine(data,bay){const b=data.byBay&&data.byBay[bay];return esc(data.seasonLabel||'Season')+' &middot; '+esc(bay)+': '+(b?b.runs+' run'+(b.runs==1?'':'s')+', '+wlGal(b.volumeGal)+', input cost '+wlMoney(b.totalInputCost):'no runs logged yet')}
 function waterCard(b){const bd=BEDS.find(x=>x.id==b);if(!bd)return'';const c=cohortOf(b),crop=c?pcCrop(c.id):'',nr='<span class="mu">Not recorded</span>',t=x=>x?esc(x):nr;
- if(!IS_DEMO&&S.user)setTimeout(()=>{if(crop)wlLoadIrr(crop);wlLoadSummary()},0);   // loads on drawer open, cached; never part of the board refresh
+ if(S.user)setTimeout(()=>{if(crop)wlLoadIrr(crop);wlLoadSummary()},0);   // loads on drawer open, cached; never part of the board refresh
  let irr='';
  if(!c)irr='<div class="mu" style="margin-top:6px">No cohort on this bed, so there is no crop irrigation profile to show.</div>';
- else{const x=WL.irr[crop];irr='<div style="margin-top:8px"><b>Crop irrigation</b> <span class="mu">'+esc(c.crop)+'</span></div>'+(IS_DEMO?'<div class="mu">Needs the connected workbook.</div>':!x||x.busy?'<div class="mu">Loading irrigation profile...</div>':x.err?'<div class="mu" style="color:#B3261E">'+esc(x.err)+' <button type="button" class="btn o" data-wl="irretry" data-crop="'+esc(crop)+'">Retry</button></div>':'<div class="kv"><span>Irrigation profile ID</span><span>'+t(x.v.irrProfileId)+'</span><span>Irrigation stage</span><span>'+t(x.v.irrStage)+'</span><span>Heat-stress rule</span><span>'+t(x.v.heatRule)+'</span><span>Irrigation note</span><span>'+t(x.v.irrNote)+'</span></div>')}
+ else{const x=WL.irr[crop];irr='<div style="margin-top:8px"><b>Crop irrigation</b> <span class="mu">'+esc(c.crop)+'</span></div>'+(!x||x.busy?'<div class="mu">Loading irrigation profile...</div>':x.err?'<div class="mu" style="color:#B3261E">'+esc(x.err)+' <button type="button" class="btn o" data-wl="irretry" data-crop="'+esc(crop)+'">Retry</button></div>':'<div class="kv"><span>Irrigation profile ID</span><span>'+t(x.v.irrProfileId)+'</span><span>Irrigation stage</span><span>'+t(x.v.irrStage)+'</span><span>Heat-stress rule</span><span>'+t(x.v.heatRule)+'</span><span>Irrigation note</span><span>'+t(x.v.irrNote)+'</span></div>')}
  let wt='';
  if(canWater()){const w=WL.ws,bs=w.data&&w.data.byBay&&w.data.byBay[bd.bay],co=w.data&&c?(w.data.byCohort||[]).find(x=>x.cohortId==c.id):null,fin=o=>'<div class="kv"><span>Runs logged</span><span>'+o.runs+'</span><span>Volume</span><span>'+wlGal(o.volumeGal)+'</span><span>Nutrient cost</span><span>'+wlMoney(o.nutrientCost)+'</span><span>pH adjuster cost</span><span>'+wlMoney(o.pHAdjusterCost)+'</span><span>Total input cost</span><span>'+wlMoney(o.totalInputCost)+'</span><span>Fertigation cost per gallon</span><span>'+(o.fertigationCostPerGal==null?'n/a':'$'+Number(o.fertigationCostPerGal).toFixed(4))+'</span></div>';
   wt='<div style="margin-top:8px"><b>Water &amp; fertigation</b> <span class="mu">'+esc(bd.bay)+(w.data&&w.data.seasonLabel?' &middot; '+esc(w.data.seasonLabel):'')+'</span></div>'+
@@ -954,7 +953,7 @@ function nrHead(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],ex=exOf(b).
  +`<div class="row sp" style="margin-top:6px"><h2>Bed ${esc(b)}</h2><span class="row"><button class="btn" data-a="onemany" style="background:#2E7D32;border-color:#2E7D32;color:#fff">&#128100; One worker to many beds</button><button class="btn o" data-a="close">&#10005;</button></span></div><div class="mu">${esc(bayName(b))} &middot; GREENHOUSE bed</div><div style="font-weight:700;letter-spacing:.03em;margin:2px 0 6px">${lab}</div>`
  +`<div class="tabs">${T.map(t=>`<button class="${S.tab==t[0]?'on':''}" data-t="${t[0]}" ${t[2]?'title="'+t[2]+'"':''}>${t[1]}</button>`).join('')}</div>`}
 function nrAssignBar(b){const gi=gateInfo(b),open=gi.rows.filter(r=>r.counted&&!r.done&&!r.t&&!why(r.a,b)).map(r=>r.a.name),sel=S.picked.filter(p=>open.includes(p.act)).length||0,wk=S.nxW||'',dd=S.nxD||'0';
- return (!IS_DEMO&&(S.build||'')<'2026-12-17-portion-verify'?'<div class="wn error" style="font-size:13px"><b>The deployed Code_GH.gs is out of date</b> (build: '+esc(S.build||'none')+'). Post-harvest steps cannot be assigned until you deploy the new version: Deploy &gt; Manage deployments &gt; edit &gt; New version.</div>':'')+(S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b>Assign result:</b> '+esc(S.nxErr)+'</div>':'')+`<div class="card"><div class="row sp"><b>Assign open steps</b><span class="mu">${sel} selected of ${open.length} open</span></div><div class="row" style="margin-top:6px"><button class="chip" data-a="nrall">Select all open</button><button class="chip" data-a="clrp">Clear selection</button><button class="btn" data-a="nrscroll" style="background:#2E7D32;border-color:#2E7D32;color:#fff;font-size:14px;font-weight:800;padding:8px 14px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.25)">&#128101; Bulk assign activities</button></div>
+ return ((S.build||'')<'2026-12-17-portion-verify'?'<div class="wn error" style="font-size:13px"><b>The deployed Code_GH.gs is out of date</b> (build: '+esc(S.build||'none')+'). Post-harvest steps cannot be assigned until you deploy the new version: Deploy &gt; Manage deployments &gt; edit &gt; New version.</div>':'')+(S.nxErr&&S.nxErrBed==b?'<div class="wn error" style="font-size:13px"><b>Assign result:</b> '+esc(S.nxErr)+'</div>':'')+`<div class="card"><div class="row sp"><b>Assign open steps</b><span class="mu">${sel} selected of ${open.length} open</span></div><div class="row" style="margin-top:6px"><button class="chip" data-a="nrall">Select all open</button><button class="chip" data-a="clrp">Clear selection</button><button class="btn" data-a="nrscroll" style="background:#2E7D32;border-color:#2E7D32;color:#fff;font-size:14px;font-weight:800;padding:8px 14px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.25)">&#128101; Bulk assign activities</button></div>
  <div class="row" style="margin-top:8px"><select id="nxw"><option value="" ${wk?'':'selected'} disabled>Select a worker...</option>${WORKERS.map(w=>`<option value="${esc(w.id)}" ${w.id==wk?'selected':''}>${esc(w.name)} (${S.tasks.filter(t=>t.w==w.id&&t.st!='DONE').length} open)</option>`).join('')}</select><select id="nxd"><option value="0" ${dd=='0'?'selected':''}>Today</option><option value="1" ${dd=='1'?'selected':''}>Tomorrow</option></select><button class="btn" data-a="nrassign" ${open.length?'':'disabled'}>Assign ${sel?sel+' selected':'open'} step${(sel||open.length)>1?'s':''}</button></div></div>`}
 function nrSteps(b){const g=gateInfo(b),c=cohortOf(b),pr=propOf(b)[0],tg=(x,col)=>`<span class="tag" style="background:${col};color:#fff">${x}</span>`;
  const rows=g.rows.filter(r=>r.counted||r.done||r.t);
@@ -1088,7 +1087,7 @@ function fixDateCard(c,b){
  if(!c.adob)return'';   /* the date is set by manager verification; this only corrects an existing date */
  return `<div class="card"><b>Planting date</b><div class="mu" style="margin-top:4px">Set from the verified planting activity: ${esc(c.adob)}.</div><div class="row" style="margin-top:6px"><button class="btn o" data-fd="open">Correct planting date</button></div></div>`}
 /* Catch-up sync: applies the verification rule to planting logs verified before it existed. Runs on sign-in, startup and Refresh; the server only writes a cohort that has no Actual_DOB yet. */
-async function syncPlanting_(){if(IS_DEMO)return;try{await api('syncPlanting')}catch(e){}}
+async function syncPlanting_(){try{await api('syncPlanting')}catch(e){}}
 function fdOpen(){const c=cohortOf(S.sel);if(!c||!c.adob)return;const rec=false;
  const o=el('fdov')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'fdov',className:'ov'}));
  o.innerHTML=`<div class="card" role="dialog" aria-modal="true" aria-label="${rec?'Record planting date':'Correct planting date'}" style="width:min(420px,94vw)"><b style="font-size:16px">${rec?'Record planting date':'Correct planting date'}</b><div class="mu">${esc(c.id)} · ${rec?'planting is verified; enter the day it was actually done.':'currently '+esc(c.adob)+'. Use this only when the recorded date is wrong. The reason is logged with your name.'}</div><label>Planting date<input type="date" id="fd-date" max="${d(0)}" value="${esc(c.adob||d(0))}"></label>${rec?'':'<label>Reason (required)<input id="fd-why" maxlength="300" placeholder="e.g. planted on the 17th, recorded the 19th"></label>'}<div class="mu" id="fd-msg" role="alert" style="color:#B3261E;min-height:16px"></div><div class="row"><button class="btn" data-fd="save" data-mode="${rec?'record':'correct'}">${rec?'Record date':'Save date'}</button><button class="btn o" data-fd="close">Cancel</button></div></div>`;
@@ -1155,7 +1154,7 @@ window.addEventListener('error',e=>{try{toast('Error: '+(e.message||e.error)+(e.
 window.addEventListener('unhandledrejection',e=>{try{toast('Error: '+((e.reason&&e.reason.message)||e.reason))}catch(x){}});
 document.addEventListener('click',async e=>{const pl0=el('pl');if(pl0)S.psc=pl0.scrollTop;const ov0=el('ovr');if(ov0)S.ovWhy=ov0.value;const t=e.target.closest('[data-a],[data-f],[data-v],[data-b],[data-t],[data-c]');if(!t)return;const D=t.dataset,b=S.sel,c=b&&cohortOf(b);
 if(D.f)S.filt=D.f;else if(D.v)S.view=D.v;else if(D.b){let bedTab='Overview';try{bedTab=notReady(D.b)?'Required':'Overview'}catch(err){console.error('notReady',D.b,err);toast('Could not check '+D.b+': '+err.message)}S.sel=D.b;S.queue=false;S.tab=bedTab;S.multi=false;S.picked=[];S.extra=new Set();S.cat='ALL';S.ovSet=new Set();S.ovWhy='';if(S.oneWM){S.tab='Activity';S.multi=true}
-if(!IS_DEMO&&!S.needLogin&&S.user)quietLoad().then(ok=>{if(ok&&S.sel==D.b)all()});   // open a bed with whatever is in hand, then quietly pull the latest so a task a worker just finished elsewhere doesn't still read as active
+if(!S.needLogin&&S.user)quietLoad().then(ok=>{if(ok&&S.sel==D.b)all()});   // open a bed with whatever is in hand, then quietly pull the latest so a task a worker just finished elsewhere doesn't still read as active
 }else if(D.t){S.tab=D.t;S.multi=false}else if(D.c)S.cat=D.c;
 else try{if(WR.has(D.a)){if(S.busy)return;S.busy=true;if(t.tagName=='BUTTON'){t.dataset.txt=t.textContent;t.disabled=true;t.textContent='Working...'}}S.nxErr='';switch(D.a){case'close':S.sel=null;S.queue=false;S.oneWM=false;break;
 case'pone':{const z=(window.REVIEW||[]).find(x=>x.id==D.i),v=!(z&&z.multi)||z.portionStatus=='CHECKED';const out=await api(v?'verifyWork':'checkPortion',{ids:[D.i]});toast(v?'Verified':(out&&out.verified?'Portion checked. Activity verified.':'Portion checked'));await load();break}
@@ -1164,7 +1163,7 @@ case'vsel':{S.vsel=S.vsel||new Set();const k=String(D.i);S.vsel.has(k)?S.vsel.de
 case'vall':{S.vsel=new Set(verifiableIds(b));break}
 case'vapply':case'vapplyall':{const ok=verifiableIds(b),ids=D.a=='vapplyall'?ok:[...(S.vsel||[])].filter(x=>ok.includes(x));if(!ids.length){toast('Nothing to verify');break}await api('verifyWork',{ids});S.vsel=new Set();toast('Verified '+ids.length+' step'+(ids.length>1?'s':''));await load();break}
 case'onemany':omOpen();break;case'queue':S.queue=true;break;case'theme':document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark';break;
-case'login':if(IS_DEMO){S.user=!S.user;toast(S.user?'Logged in':'Logged out')}else{if(S.tok)api('logout').catch(()=>{});S.tok=null;S.user=null;S.needLogin=true;try{sessionStorage.removeItem('gh')}catch(x){}}break;
+case'login':{if(S.tok)api('logout').catch(()=>{});S.tok=null;S.user=null;S.needLogin=true;try{sessionStorage.removeItem('gh')}catch(x){}}break;
 case'dologin':{if(S.loginBusy)break;const lb=el('lbtn'),lm=el('lmsg'),say=(x,bad)=>{if(!lm)return;lm.style.color=bad?'var(--danger,#b3261e)':'';lm.innerHTML=x?(bad?'':'<span class="spin"></span> ')+esc(x):''};
 if(!el('lp').value){say('Enter your PIN.',true);break}
 S.loginBusy=true;if(lb){lb.disabled=true;lb.textContent='Signing in...'}['lu','lp'].forEach(i=>{const x=el(i);if(x)x.disabled=true});say('Checking your PIN...');
@@ -1192,7 +1191,7 @@ case'ovtab':S.ovTab=D.i;break;
 case'ovapply':{const r=(el('ovr')?el('ovr').value:S.ovWhy||'').trim(),sts=[...S.ovSet].filter(n=>!(DONE[b]||[]).includes(n));if(!sts.length){toast('Tick the steps to override first');return}if(!r){toast('Write the reason for the override');return}
 if(!confirm('Override '+sts.length+' step'+(sts.length>1?'s':'')+' on '+b+'?\n\nReason: '+r))break;
 await api('overrideMany',{bed:b,acts:sts,reason:r});const by=(S.user&&S.user.name)||'you',now=Date.now();sts.forEach(n=>{(DONE[b]=DONE[b]||[]).push(n);(OVR[b]=OVR[b]||{})[n]={by,reason:r};OVLOG.unshift({sid:'',bed:b,act:n,by,reason:r,at:now});S.tasks.forEach(t=>{if(t.bed==b&&t.act==n&&t.st!='DONE')t.st='DONE'})});S.ovSet=new Set();S.ovWhy='';toast(sts.length+' step'+(sts.length>1?'s':'')+' overridden and cleared');break}
-case'plan':{if(IS_DEMO){toast('Season planning needs the connected workbook (demo mode has no data)');break}if(!canGen()){toast('Season planning is for the Manager role');break}const i=await api('planInit');S.gen={init:i,form:{year:i.defaults.year,interval:i.defaults.interval,waves:i.defaults.waves,bay:'ALL'},crops:new Set(i.crops.filter(c=>c.hasSchedule).map(c=>c.id)),res:null,done:null,payload:null,busy:false,render:true,fresh:true};break}
+case'plan':{if(!canGen()){toast('Season planning is for the Manager role');break}const i=await api('planInit');S.gen={init:i,form:{year:i.defaults.year,interval:i.defaults.interval,waves:i.defaults.waves,bay:'ALL'},crops:new Set(i.crops.filter(c=>c.hasSchedule).map(c=>c.id)),res:null,done:null,payload:null,busy:false,render:true,fresh:true};break}
 case'genclose':if(S.gen&&!S.gen.busy)S.gen=null;break;
 case'genq':S.gen=null;S.sel=null;S.queue=true;break;
 case'genall':{const g=S.gen;g.init.crops.filter(gIn).forEach(c=>g.crops.add(c.id));genDirty();g.render=true;break}
@@ -1222,7 +1221,7 @@ case'nxassign':{const w=(el('nxw')||{}).value,dt=d(+((el('nxd')||{}).value||0)),
 case'appr':if(await approve(D.i))toast('Assignment approved');break;case'apprall':for(const p of [...P])await approve(p.id);toast('All assignments approved');break;
 case'addw':{const act=D.i,w=(S.addW||{})[act];if(!w){toast('Choose a worker first');return}const k={i:S.tasks.length,bed:b,act,w,date:amD(0),st:'ASSIGNED'},x=await api('dispatch',k);k.sid=x.sid;S.tasks.push(k);delete S.addW[act];toast('Worker added');break}
 case'rej':{const r=prompt('Reason for rejecting this proposal?');if(r){await api('rejectAssignment',{cohort:D.i,reason:r});P.splice(P.findIndex(x=>x.id==D.i),1);toast('Proposal rejected')}break}}
-if(!IS_DEMO&&WR.has(D.a))await load();if(D.a=='appr'&&!IS_DEMO&&!C.some(x=>x.id==D.i)){S.nxErr='Approved '+D.i+' in BED_ASSIGNMENT, but the cohort still does not show on a bed. In COHORT_PRODUCTION, check that '+D.i+' has an Assignment_ID and a Bed_ID.';S.nxErrBed=S.sel;toast(S.nxErr)}}catch(err){toast(err.message);S.nxErr=err.message;S.nxErrBed=S.sel}finally{S.busy=false;if(t.dataset&&t.dataset.txt){t.disabled=false;t.textContent=t.dataset.txt}}
+if(WR.has(D.a))await load();if(D.a=='appr'&&!C.some(x=>x.id==D.i)){S.nxErr='Approved '+D.i+' in BED_ASSIGNMENT, but the cohort still does not show on a bed. In COHORT_PRODUCTION, check that '+D.i+' has an Assignment_ID and a Bed_ID.';S.nxErrBed=S.sel;toast(S.nxErr)}}catch(err){toast(err.message);S.nxErr=err.message;S.nxErrBed=S.sel}finally{S.busy=false;if(t.dataset&&t.dataset.txt){t.disabled=false;t.textContent=t.dataset.txt}}
 all()});
 document.addEventListener('change',e=>{const t=e.target,g=S.gen;if(g&&t.dataset&&t.dataset.gc){t.checked?g.crops.add(t.dataset.gc):g.crops.delete(t.dataset.gc);genDirty();return}
 if(g&&t.id=='g-bay'){genSync();el('gcrops').innerHTML=gCrops();genDirty();return}
@@ -1312,8 +1311,8 @@ function cpView(){const o=el('ov3'),c=S.cp;if(!o)return;o.style.display=c?'flex'
 o.firstElementChild.innerHTML=`<div class="cpt"><b style="font-size:15px">Crop profile</b><button class="btn o" data-a="cpclose">Close</button></div><div class="cpw${c.v||c.busy?' sel':''}"><div class="cpl"><input id="cp-q" type="search" placeholder="Search crops" aria-label="Search crops" autocomplete="off" value="${esc(c.q||'')}"><div class="cpf" id="cp-filters">${cpFiltersHtml()}</div><div class="cpn" id="cp-count">${cpCountHtml()}</div><div id="cp-items">${cpListHtml()}</div></div><div class="cpd" id="cp-detail">${cpDetailHtml()}</div></div>`}
 async function cpLoad(id){const c=S.cp;c.busy=!!id;c.render=true;if(id)cpView();const r=await api('cropProfile',id?{crop:id}:{listOnly:true});c.busy=false;if(r.list&&(!id||!c.list.length))c.list=r.list;if(r.bays)c.bays=r.bays;c.canEdit=r.canEdit;if(id){pcSet(r.profile);c.v=r.profile;c.edit=false}c.render=true}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t||!/^cp/.test(t.dataset.a))return;const a=t.dataset.a;
-try{if(a=='cprof'){if(IS_DEMO){toast('Crop profile needs the connected workbook (demo mode has no data)');return}S.cp={list:[],v:null,canEdit:false,edit:false,render:true,q:'',busy:false,f:{},bays:{}};cpView();await cpLoad()}
-else if(a=='cpopen'){if(IS_DEMO){toast('Crop profile needs the connected workbook (demo mode has no data)');return}const id=t.dataset.crop;S.cp={list:[],v:null,canEdit:false,edit:false,render:true,q:'',busy:false,f:{},bays:{}};cpView();await cpLoad();if(!S.cp.list.some(x=>x.id==id)){toast('No crop profile found for '+id.replace(/-GH$/,''));return}try{await cpLoad(id)}catch(err){S.cp.busy=false;S.cp.render=true;throw err}}
+try{if(a=='cprof'){S.cp={list:[],v:null,canEdit:false,edit:false,render:true,q:'',busy:false,f:{},bays:{}};cpView();await cpLoad()}
+else if(a=='cpopen'){const id=t.dataset.crop;S.cp={list:[],v:null,canEdit:false,edit:false,render:true,q:'',busy:false,f:{},bays:{}};cpView();await cpLoad();if(!S.cp.list.some(x=>x.id==id)){toast('No crop profile found for '+id.replace(/-GH$/,''));return}try{await cpLoad(id)}catch(err){S.cp.busy=false;S.cp.render=true;throw err}}
 else if(!S.cp)return;
 else if(a=='cpclose')S.cp=null;
 else if(a=='cppick'){if(S.cp.edit&&!confirm('Discard unsaved changes to this crop?'))return;try{await cpLoad(t.dataset.id)}catch(err){S.cp.busy=false;S.cp.render=true;throw err}const dt=el('cp-detail');setTimeout(()=>{const x=el('cp-detail');if(x)x.scrollTop=0},0)}
@@ -1327,8 +1326,13 @@ cpView()});
 document.addEventListener('input',e=>{if(e.target.id!='cp-q'||!S.cp)return;S.cp.q=e.target.value;cpRefresh()});
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.cpf;if(!k||!S.cp)return;(S.cp.f=S.cp.f||{})[k]=e.target.value;cpRefresh()});
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&S.cp){S.cp=null;cpView()}});
-(async()=>{if(IS_DEMO){all();return}
+(async()=>{
 [BAYS,BEDS,C,P,EX,S.tasks].forEach(a=>a.length=0);
+/* First load failed: say so and offer a retry, instead of leaving an empty board. */
+let LOADED=false;const loadOnce_=load;
+load=async function(){const gone=()=>{const x=el('noload');if(x)x.remove()};
+  try{const r=await loadOnce_();LOADED=true;gone();return r}
+  catch(e){if(!LOADED){gone();if(!S.needLogin){const d=document.createElement('div');d.id='noload';d.className='wn error';d.setAttribute('role','alert');d.innerHTML='<b>Nothing has been loaded.</b> '+esc(e.message)+' <button type="button" class="btn">Retry</button>';d.querySelector('button').onclick=()=>load().then(()=>all()).catch(()=>{});document.querySelector('nav').after(d)}}throw e}};
 try{const sv=JSON.parse(sessionStorage.getItem('gh')||'null');if(sv){S.tok=sv.tok;S.user=sv.user}}catch(x){}
 try{const u=await api('users');el('lu').innerHTML=u.users.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} (${esc(x.role)})</option>`).join('')}catch(err){toast(err.message)}
 if(S.tok){try{await syncPlanting_();await load()}catch(err){toast(err.message)}}else S.needLogin=true;
@@ -1530,7 +1534,7 @@ if(useOps)opsEv(out);return out}
 const PCCAL=GCAL.create({events:pcEv,perMonth:2,span:()=>{const m=OPS.length?[...OPS.flatMap(o=>(o.d||[]).map(x=>pcAdd(x,o.days).slice(0,7)))].sort():[];return m.length?[m[0],m[m.length-1]]:null},today:()=>d(0),bays:BAYS.map(b=>[b[0],b[1]]),print:true,
 note:()=>OPS.length?`Planting, propagation and harvest calendars are built from the Green House Operation tab only: every harvest slot (two per month) is a planting date, harvest-ready = planting date + Days to First Harvest, and the sow (propagation) date = planting date minus the pre-DOB days of the crop propagation table. Open-field waves from CROP_REFERENCE are added so each month shows greenhouse and open-field harvests together. To change a date, change it in Green House Operation (Operation planner). Green House Operation: ${OPSLIVE?'read live from the workbook':'snapshot of the workbook tab (deploy the latest Code_GH.gs to read it live)'}.`:`DOB = actual planting date. Sow date = DOB minus pre-DOB days (germination + nursery + harden-off); crops without a nursery go straight into the bed on their DOB. Harvest window = DOB plus days to first harvest (min to max). Planting dates: ${PCPLANLIVE?'read live from SEASONAL_PLANNER':'snapshot of SEASONAL_PLANNER (deploy the latest Code_GH.gs to read them live)'}. Lead times: ${PCLIVE||(S.pc&&S.pc.synced)?'read live from the workbook':'a snapshot from the workbook; press Sync lead times to refresh'}.${pcSkip?` ${pcSkip} cohort${pcSkip==1?' has':'s have'} no readable planting date and ${pcSkip==1?'is':'are'} not shown.`:''}`});
 function pcView(){const o=el('ov4');if(!o)return;const f=S.pc;o.style.display=f?'flex':'none';o.classList.toggle('open',!!f);if(!f)return;
-o.firstElementChild.innerHTML=`<div class="pct noprint"><div class="row sp"><b style="font-size:15px">Production calendars</b><span class="row">${PCLIVE?'':`<button class="btn o" data-a="pcsync" ${IS_DEMO||f.busy?'disabled':''}>${f.busy?'Syncing...':'Sync lead times'}</button>`}<button class="btn o" data-a="pcclose">Close</button></span></div></div><div class="pcb" id="pchost"></div>`;
+o.firstElementChild.innerHTML=`<div class="pct noprint"><div class="row sp"><b style="font-size:15px">Production calendars</b><span class="row">${PCLIVE?'':`<button class="btn o" data-a="pcsync" ${f.busy?'disabled':''}>${f.busy?'Syncing...':'Sync lead times'}</button>`}<button class="btn o" data-a="pcclose">Close</button></span></div></div><div class="pcb" id="pchost"></div>`;
 PCCAL.mount(el('pchost'))}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||!/^pc/.test(t.dataset.a))return;const a=t.dataset.a;
 if(a=='pcal'){S.pc={busy:false,synced:false};PCCAL.reset();pcView();return}
@@ -1569,7 +1573,7 @@ async function tmLoad(){const T=S.tm;try{const r=await api('workersList');T.list
 function lhCsv(L){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',rows=[['Worker ID','Worker','Bed','Activity','Started','Completed','Total minutes','Total hours (h:mm)','Total hours (decimal)','Status']].concat(L.map(r=>[r.worker,r.name,r.bed||'',r.act,lhFull(r.start),r.open?'':lhFull(r.end),r.min,TMH(r.min),TMD(r.min),r.open?'Running':'Completed']));
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download='labor_hours_'+lhIso(new Date())+'.csv';document.body.appendChild(a);a.click();a.remove()}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t||!/^(tm|lh)/.test(t.dataset.a))return;const a=t.dataset.a,i=t.dataset.i,T=S.tm;
-try{if(a=='tmopen'||a=='lhopen'){if(IS_DEMO){toast('Needs the connected workbook (demo mode has no data)');return}const d=new Date(),f=new Date();f.setDate(d.getDate()-6);S.tm={tab:a=='tmopen'?'team':'labor',list:null,lab:null,lv:'w',from:lhIso(f),to:lhIso(d),pin:null,err:'',busy:false};tmView();if(a=='tmopen')await tmLoad();else await lhLoad();return}
+try{if(a=='tmopen'||a=='lhopen'){const d=new Date(),f=new Date();f.setDate(d.getDate()-6);S.tm={tab:a=='tmopen'?'team':'labor',list:null,lab:null,lv:'w',from:lhIso(f),to:lhIso(d),pin:null,err:'',busy:false};tmView();if(a=='tmopen')await tmLoad();else await lhLoad();return}
 if(!T)return;
 if(a=='tmclose'){S.tm=null;tmView();return}
 if(a=='tmtab'){T.tab=i;T.err='';tmView();if(i=='team'&&!T.list)await tmLoad();if(i=='labor'&&!T.lab)await lhLoad();return}
@@ -1586,7 +1590,7 @@ if(a=='lhcsv'){if(T.lab&&T.lab.length)lhCsv(T.lab);else toast('Nothing to downlo
 
 /* ===== Add activity (manager): name + description; the system fills in ID, group, timing and scope ===== */
 function aaRead(){const A=S.aa;if(!A||!el('aa-name'))return;A.name=el('aa-name').value;A.desc=el('aa-desc').value;A.more=el('aa-more').open;if(el('aa-grp'))A.grp=el('aa-grp').value;A.cnt=el('aa-cnt').checked;if(el('aa-photo'))A.photo=el('aa-photo').checked;if(el('aa-unit'))A.unit=el('aa-unit').value}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-top-aa]');if(!t)return;if(!canGen()||IS_DEMO)return toast('Add activity is for the Manager role');S.aa={name:'',desc:'',grp:'',cnt:false,unit:'each',more:false,err:'',busy:false,shown:false};aaView()});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-top-aa]');if(!t)return;if(!canGen())return toast('Add activity is for the Manager role');S.aa={name:'',desc:'',grp:'',cnt:false,unit:'each',more:false,err:'',busy:false,shown:false};aaView()});
 function aaView(){const o=el('ov7'),A=S.aa;if(!o)return;o.style.display=A?'flex':'none';if(!A)return;
 const groups=[...new Set(ACTS.map(a=>String(a.group||'').trim()).concat(['Scouting']).filter(g=>g&&g!='Added activities'))].sort((x,y)=>(/scout/i.test(x)?0:1)-(/scout/i.test(y)?0:1)||x.localeCompare(y)),units=[...new Set(['each','bed','ft','plant','tray','tote','crate','sample'].concat(ACTS.map(a=>String(a.unit||'').trim()).filter(Boolean)))].sort();
 o.firstElementChild.innerHTML=`<b style="font-size:16px">Add activity</b>${A.err?`<div class="wn error">${esc(A.err)}</div>`:''}
@@ -1724,7 +1728,7 @@ catch(err){Y.err=err.message;if(dry)Y.res=null;else Y.stale=true}
 Y.busy='';opSyncView()}
 function opClose(){const O=S.op;if(O&&Object.keys(O.edits).length&&!confirm('Close without saving your changes?'))return;S.op=null;opView()}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t||!/^(op(l|close|save|reload|toggle|sprev|sapply)|opgprev|opgapply)$/.test(t.dataset.a))return;const a=t.dataset.a;
-try{if(a=='opl'){if(IS_DEMO){toast('Operation planner needs the connected workbook (demo mode has no data)');return}if(!canGen()){toast('The operation planner is for the Manager role');return}S.op={crops:[],edits:{},open:new Set(),q:'',maxWaves:12,canEdit:false,busy:false,loading:true,err:''};await opReload();return}
+try{if(a=='opl'){if(!canGen()){toast('The operation planner is for the Manager role');return}S.op={crops:[],edits:{},open:new Set(),q:'',maxWaves:12,canEdit:false,busy:false,loading:true,err:''};await opReload();return}
 if(!S.op)return;if(a=='opclose')opClose();else if(a=='opsprev')await opSync(true);else if(a=='opsapply')await opSync(false);else if(a=='opgprev')await opGen(true);else if(a=='opgapply')await opGen(false);else if(a=='opsave')await opSave();else if(a=='opreload'){if(Object.keys(S.op.edits).length&&!confirm('Discard your unsaved changes and reload from the workbook?'))return;await opReload()}
 else if(a=='optoggle'){const id=t.dataset.id,O=S.op,tb=document.querySelector(`[data-oprow="${CSS.escape(id)}"]`);O.open.has(id)?O.open.delete(id):O.open.add(id);tb.querySelector('.opdet').hidden=!O.open.has(id);t.textContent=O.open.has(id)?'Hide':'Waves';t.setAttribute('aria-expanded',O.open.has(id))}}
 catch(err){toast(err.message)}});
@@ -1765,7 +1769,7 @@ const bs=st.batches||[];
 h+=`<div class="arb"><b>Archive batches</b>${bs.length?`<table><tr><th>Batch</th><th>Cohorts</th><th>Years</th><th>Archived</th><th></th></tr>${bs.map(b=>`<tr><td>${esc(b.batch)}</td><td>${b.cohorts}</td><td>${esc((b.years||[]).join(', '))}</td><td>${esc(b.archivedOn||'')}</td><td><button class="btn o" data-a="archrest" data-i="${esc(b.batch)}"${dis}>Restore</button></td></tr>`).join('')}</table><div class="mu">Restore puts a whole batch back into free rows and removes its registry rows. Planned_DOB comes back as a value, not the Green House Operation formula.</div>`:'<div class="mu">Nothing has been archived yet.</div>'}</div>`;
 const sx=box.scrollTop;box.innerHTML=h;box.scrollTop=sx}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t||!/^arch/.test(t.dataset.a))return;const a=t.dataset.a,A=S.ar;
-try{if(a=='archopen'){if(IS_DEMO){toast('Needs the connected workbook (demo mode has no data)');return}if(!canGen()){toast('Archiving is for the Manager role');return}S.ar={st:null,lk:null,pv:null,res:null,msg:'',err:'',busy:'Loading...',copy:false,yr:''};arView();await arLoad(true);return}
+try{if(a=='archopen'){if(!canGen()){toast('Archiving is for the Manager role');return}S.ar={st:null,lk:null,pv:null,res:null,msg:'',err:'',busy:'Loading...',copy:false,yr:''};arView();await arLoad(true);return}
 if(!A||A.busy)return;
 if(a=='archclose'){S.ar=null;arView();return}
 const yr=el('ar-yr');if(yr)A.yr=yr.value;
@@ -1897,7 +1901,7 @@ if(a==='create'&&!G.res.errors.length){G.done=true;try{await load();all();G.o=aw
 catch(x){G.res=null;G.msg=usT(x.message)}
 G.busy=false;draw()});
 const btn=document.createElement('button');btn.textContent='Shortfall crop';btn.setAttribute('role','menuitem');el('plb').after(btn);
-btn.onclick=async()=>{if(IS_DEMO)return toast('Shortfall crop needs the connected workbook');if(!canGen())return toast('Shortfall crop is for the Manager role');
+btn.onclick=async()=>{if(!canGen())return toast('Shortfall crop is for the Manager role');
 btn.disabled=true;btn.textContent='Shortfall crop…';ov.style.display='flex';
 box.innerHTML='<b style="font-size:16px">Shortfall crop</b><div class="mu" style="margin-top:8px">Loading crops, bays and beds…</div>';
 try{const o=await api('sfOptions');G={o,reason:'',res:null,msg:''};G.rows=[blank()];draw()}
@@ -2213,7 +2217,7 @@ function selectedIds(all){const T=tabRows();
   if(MR.tab==='required'){const w=T.required.filter(r=>r.can&&(all||MR.sel.has(r.key)));return[].concat(...w.map(r=>r.pendIds))}
   const w=T.single.filter(r=>r.pending&&r.item&&(all||MR.sel.has(r.key)));return w.map(r=>r.item.id)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mrev]');if(!b)return;
-  if(IS_DEMO)return toast('Manager review needs the connected workbook');
+  
   if(!canGen())return toast('Manager review is for the Manager role');
   MR.msg='';resetView();{const T0=tabRows();MR.tab=T0.required.some(r=>r.can)?'required':T0.multi.some(r=>r.pending)?'multi':T0.single.some(r=>r.pending)?'single':'multi';T0.required.forEach(r=>{if(r.group)MR.open[r.key]=true})}mrov.style.display='flex';draw()});
 mrbox.addEventListener('click',async e=>{const t=e.target.closest('[data-mr]');if(!t||MR.busy)return;const a=t.dataset.mr,k=t.dataset.k;
@@ -2400,7 +2404,7 @@ function asgOpen(b,act){
  o.onclick=async e=>{const t=e.target.closest('[data-as]');if(!t)return;const a=t.dataset.as;
   if(a=='ok'){if(step=='pick'&&sel.size&&valid())send();return}
   close();
-  if(a=='done'){all();if(!IS_DEMO){try{await load()}catch(err){toast(err.message)}all()}}};
+  if(a=='done'){all();try{await load()}catch(err){toast(err.message)}all()}};
  o.onkeydown=e=>{if(e.key=='Escape'&&step=='pick')close()};
  draw();o.style.display='flex';o.firstElementChild.focus();
 }
@@ -2433,7 +2437,7 @@ function naPick(b,todo){
 <div id="irov" role="dialog" aria-modal="true" aria-label="Irrigation"><div id="irbody"></div></div>
 <script>
 /* ---- Manager-directed irrigation: any GROWING bed, scheduled or not. The server makes every eligibility decision. ---- */
-const canIrr=()=>!IS_DEMO&&!!S.user&&S.user!==true&&String(S.user.role||'').trim().toLowerCase()=='manager';
+const canIrr=()=>!!S.user&&S.user!==true&&String(S.user.role||'').trim().toLowerCase()=='manager';
 const IRR={d:null,bed:'',err:'',ok:'',busy:false};
 const irrBadge='<span class="pl am">Unscheduled (GROWING)</span>';
 function irrBtn(b){const c=cohortOf(b);return canIrr()&&c&&c.stage=='GROWING'?`<p><button type="button" class="btn" data-irr="open" data-bed="${esc(b)}" style="background:#2E7D32;border-color:#2E7D32;color:#fff">Assign irrigation</button></p>`:''}
@@ -2461,9 +2465,10 @@ function irrOpen(bed){if(!canIrr())return;Object.assign(IRR,{d:null,bed:bed||'',
 async function irrSend(btn){if(IRR.busy)return;const g=(IRR.d.growingBeds||[]).find(x=>x.bed_id+'|'+x.cohort_id==el('irg').value),v=id=>el(id)?el(id).value.trim():'';if(!g)return;
   const p={bed_id:g.bed_id,zone_id:g.zone_id,cohort_id:g.cohort_id,crop_id:g.crop_id,assigned_worker_id:v('irw'),authorized_volume_gal:v('irv'),authorized_duration_sec:v('irs'),reason_code:v('irr'),schedule_bypass_reason:v('irx')};
   const fail=m=>{let w=el('irmsg');if(!w){w=document.createElement('div');w.id='irmsg';w.className='wn error';w.setAttribute('role','alert');btn.before(w)}w.textContent=m};
+  const sig=JSON.stringify(p);if(IRR.sig!==sig){IRR.sig=sig;IRR.rid=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)}p.request_id=IRR.rid;
   IRR.busy=true;btn.disabled=true;
-  try{const r=await api('createManagerDirectedActivity',p);IRR.ok='Assigned '+r.activity_id+' on '+r.bed_id+(r.had_existing_schedule===false?' (unscheduled)':'');IRR.err='';await irrLoad()}
-  catch(e){fail(e.message+(e.message=='Could not reach the workbook'?'. It may still have saved: close and reopen Irrigation to check before retrying.':''))}
+  try{const r=await api('createManagerDirectedActivity',p);IRR.sig='';IRR.ok='Assigned '+r.activity_id+' on '+r.bed_id+(r.had_existing_schedule===false?' (unscheduled)':'');IRR.err='';await irrLoad()}
+  catch(e){fail(e.message+(e.message=='Could not reach the workbook'?'. Retry with the same values: it will not be added twice.':''))}
   finally{IRR.busy=false;btn.disabled=false}}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-irr]');if(!t)return;const a=t.dataset.irr;
   if(a=='open')irrOpen(t.dataset.bed);else if(a=='close')el('irov').classList.remove('open');else if(a=='reload'){IRR.err='';irrDraw();irrLoad()}else if(a=='send')irrSend(t)});

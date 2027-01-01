@@ -2453,8 +2453,8 @@ function irrDraw(){const d=IRR.d,o=el('irbody');
   else{h+=`<label>Growing bed<select id="irg"><option value="">Choose a bed</option>${G.map(g=>`<option value="${esc(g.bed_id+'|'+g.cohort_id)}" ${g===sel?'selected':''}>${esc(g.bed_id+' · '+g.crop_name+' · '+g.cohort_id)}${g.had_existing_schedule?'':' · unscheduled'}</option>`).join('')}</select></label>`;
     if(sel)h+=`<p class="mu">Zone ${esc(sel.zone_id)} ${sel.had_existing_schedule?'<span class="pl ok">Has schedule</span>':irrBadge}</p>
 <label>Worker<select id="irw"><option value="">Choose a worker</option>${(d.workers||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></label>
-<label>Volume (gallons)<input id="irv" type="number" min="0" step="any"></label>
-<label>Duration (seconds, optional if a volume is entered)<input id="irs" type="number" min="0" step="1"></label>
+${d.calc_mode=='DEPTH'?'<p class="mu">Gallons and duration are calculated from the crop depth and the approved bed flow.</p>':`<label>Volume (gallons)<input id="irv" type="number" min="0" step="any"></label>
+<label>Duration (seconds, optional if a volume is entered)<input id="irs" type="number" min="0" step="1"></label>`}
 <label>Reason<input id="irr" maxlength="200"></label>
 ${sel.had_existing_schedule?'':'<label>Why there is no schedule (optional)<input id="irx" maxlength="200"></label>'}
 <button type="button" class="btn" data-irr="send" style="background:#2E7D32;border-color:#2E7D32;color:#fff">Assign irrigation</button>`;}

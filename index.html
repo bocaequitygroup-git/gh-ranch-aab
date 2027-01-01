@@ -2453,11 +2453,13 @@ function irrDraw(){const d=IRR.d,o=el('irbody');
   else{h+=`<label>Growing bed<select id="irg"><option value="">Choose a bed</option>${G.map(g=>`<option value="${esc(g.bed_id+'|'+g.cohort_id)}" ${g===sel?'selected':''}>${esc(g.bed_id+' · '+g.crop_name+' · '+g.cohort_id)}${g.had_existing_schedule?'':' · unscheduled'}</option>`).join('')}</select></label>`;
     if(sel)h+=`<p class="mu">Zone ${esc(sel.zone_id)} ${sel.had_existing_schedule?'<span class="pl ok">Has schedule</span>':irrBadge}</p>
 <label>Worker<select id="irw"><option value="">Choose a worker</option>${(d.workers||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></label>
+${sel.req?`<p class="mu">${esc(sel.req.stage)} · day ${esc(sel.req.days)} since planting${sel.req.gal!=null?' · '+esc(sel.req.gal)+' gal · '+esc(sel.req.min)+' min':''}${sel.req.restrictions?' · '+esc(sel.req.restrictions):''}</p>${sel.req.blocked?`<div class="wn error">${esc(sel.req.blocked)}</div>`:''}`:''}
 ${d.calc_mode=='DEPTH'?'<p class="mu">Gallons and duration are calculated from the crop depth and the approved bed flow.</p>':`<label>Volume (gallons)<input id="irv" type="number" min="0" step="any"></label>
 <label>Duration (seconds, optional if a volume is entered)<input id="irs" type="number" min="0" step="1"></label>`}
 <label>Reason<input id="irr" maxlength="200"></label>
 ${sel.had_existing_schedule?'':'<label>Why there is no schedule (optional)<input id="irx" maxlength="200"></label>'}
-<button type="button" class="btn" data-irr="send" style="background:#2E7D32;border-color:#2E7D32;color:#fff">Assign irrigation</button>`;}
+<button type="button" class="btn" data-irr="send" ${sel.req&&sel.req.blocked?'disabled':''} style="background:#2E7D32;border-color:#2E7D32;color:#fff">Assign irrigation</button>`;}
+  h+=(d.shortfalls||[]).filter(s=>!(d.activities||[]).some(a=>a.originating_activity_id==s.activity_id)).map(s=>`<div class="card"><b>Shortfall</b> ${esc(s.bed_id||s.activity_id)}<label>Top-up gallons<input type="number" min="0" step="any" id="tu_${esc(s.activity_id)}"></label><button type="button" class="btn" data-topup="${esc(s.activity_id)}" data-w="${esc(s.assigned_worker_id||'')}">Authorize top-up</button></div>`).join('');
   h+='<h3>Recent assignments</h3>'+((d.activities||[]).filter(a=>a.run_kind=='MANAGER_DIRECTED').slice(0,15).map(a=>`<div class="card"><b>${esc(a.bed_id)}</b> · ${esc(a.worker_name||a.assigned_worker_id)} · ${a.authorized_volume_gal!==''&&a.authorized_volume_gal!=null?esc(a.authorized_volume_gal)+' gal':esc(a.authorized_duration_sec)+' sec'} · ${esc(a.state)} ${a.had_existing_schedule===false?irrBadge:''}<div class="mu">${esc(a.reason_code)}</div></div>`).join('')||'<p class="mu">None yet.</p>');
   o.innerHTML=h}
 async function irrLoad(){try{IRR.d=await api('getManagerIrrigationView');}catch(e){IRR.d=null;IRR.err=e.message}irrDraw()}
@@ -2472,6 +2474,8 @@ async function irrSend(btn){if(IRR.busy)return;const g=(IRR.d.growingBeds||[]).f
   finally{IRR.busy=false;btn.disabled=false}}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-irr]');if(!t)return;const a=t.dataset.irr;
   if(a=='open')irrOpen(t.dataset.bed);else if(a=='close')el('irov').classList.remove('open');else if(a=='reload'){IRR.err='';irrDraw();irrLoad()}else if(a=='send')irrSend(t)});
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-topup]');if(!t||IRR.busy)return;const id=t.dataset.topup,g=Number(el('tu_'+id).value);if(!(g>0)){IRR.err='Enter the top-up gallons';irrDraw();return}
+  IRR.busy=true;t.disabled=true;try{await api('grantManualTopupActivity',{originating_activity_id:id,manual_gallons_granted:g,assigned_worker_id:t.dataset.w,reason_code:'SHORTFALL'});IRR.ok='Top-up authorized';IRR.err=''}catch(x){IRR.err=x.message}IRR.busy=false;irrLoad()});
 document.addEventListener('change',e=>{if(e.target.id=='irg'){IRR.bed=e.target.value;IRR.ok='';irrDraw()}});
 (()=>{const nav=document.querySelector('nav .bt');if(!nav)return;const b=document.createElement('button');b.type='button';b.textContent='Irrigation';b.dataset.irr='open';b.hidden=true;nav.appendChild(b);setInterval(()=>{b.hidden=!canIrr()},1000)})();
 </script>
